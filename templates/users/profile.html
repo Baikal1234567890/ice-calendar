@@ -8,7 +8,6 @@
     <div class="col-lg-4">
         <div class="card border-0 shadow-sm rounded-4 overflow-hidden" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
             <div class="card-body text-center p-4 p-md-5">
-                <!-- Логотип школы или аватар пользователя -->
                 {% if user_type == 'trainer' and trainer and trainer.avatar %}
                     <img src="{{ trainer.avatar.url }}" class="profile-avatar-large mx-auto mb-3 shadow-sm" alt="Аватар">
                 {% elif user_type == 'sportsman' and sportsman and sportsman.avatar %}
@@ -22,7 +21,6 @@
                 <h4 class="fw-bold mb-1 text-white">{{ user.get_full_name|default:user.username }}</h4>
                 <p class="text-muted small mb-3">@{{ user.username }}</p>
 
-                <!-- Бейдж роли -->
                 <div>
                     {% if user_type == 'trainer' %}
                         <span class="badge px-3 py-2 rounded-pill fw-semibold" style="background: rgba(16, 185, 129, 0.15); color: #34D399;">Тренер</span>
@@ -47,7 +45,6 @@
 
     <!-- Основное содержимое профиля -->
     <div class="col-lg-8">
-        <!-- Приветственная карточка -->
         <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
             <div class="card-body p-4 p-md-4">
                 <div class="row align-items-center">
@@ -113,7 +110,6 @@
         <!-- 2. Контент для ТРЕНЕРА -->
         {% elif user_type == 'trainer' and trainer %}
         <div class="row g-4">
-            <!-- Мои ученики -->
             <div class="col-12">
                 <div class="card border-0 shadow-sm rounded-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
                     <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
@@ -167,7 +163,6 @@
                 </div>
             </div>
 
-            <!-- Ближайшие тренировки тренера -->
             <div class="col-12">
                 <div class="card border-0 shadow-sm rounded-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
                     <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
@@ -211,7 +206,6 @@
         <!-- 3. Контент для СПОРТСМЕНА -->
         {% else %}
         <div class="row g-4">
-            <!-- Тренер и Группа спортсмена -->
             <div class="col-md-6">
                 <div class="card border-0 shadow-sm rounded-4 h-100" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
                     <div class="card-body p-4 text-center">
@@ -266,6 +260,14 @@
                                                     {{ training.start_time|date:"H:i" }} — {{ training.finish_time|date:"H:i" }}
                                                 {% endif %}
                                             </small>
+                                            {% if training.arena_name or training.arena %}
+                                            <div class="small text-warning mt-1">
+                                                <i class="bi bi-geo-alt me-1"></i>Арена: <strong class="text-white">{{ training.arena_name|default:training.arena.name }}</strong>
+                                                {% if training.is_custom_arena or training.custom_arena %}
+                                                    <span class="badge bg-warning text-dark fw-bold ms-1">!</span>
+                                                {% endif %}
+                                            </div>
+                                            {% endif %}
                                             <div class="small text-muted mt-1">
                                                 Тренер: <strong class="text-white">{{ training.trainer.user.get_full_name|default:training.trainer.user.username|default:"Не назначен" }}</strong>
                                             </div>

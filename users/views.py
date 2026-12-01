@@ -26,6 +26,48 @@ from .models import (
 from .forms import InviteSportsmenForm
 
 
+def web_manifest(request):
+    school = None
+    if request.user.is_authenticated:
+        if hasattr(request.user, 'methodist') and request.user.methodist.school:
+            school = request.user.methodist.school
+        elif hasattr(request.user, 'trainer') and request.user.trainer.school:
+            school = request.user.trainer.school
+        elif hasattr(request.user, 'sportsman') and request.user.sportsman.school:
+            school = request.user.sportsman.school
+
+    if not school:
+        school = School.objects.filter(is_active=True).order_by('id').first()[span_4](start_span)[span_4](end_span)
+
+    app_name = school.name if school else "Спортивная школа"
+    short_name = (school.short_name or school.name) if school else "СпортШкола"
+    icon_url = school.logo.url if (school and school.logo) else "/static/images/app_icon.png"
+
+    data = {
+        "name": app_name,
+        "short_name": short_name,
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#0F1115",
+        "theme_color": "#1A1D26",
+        "icons": [
+            {
+                "src": icon_url,
+                "sizes": "192x192",
+                "type": "image/png"
+            },
+            {
+                "src": icon_url,
+                "sizes": "512x512",
+                "type": "image/png"
+            }
+        ]
+    }
+    return JsonResponse(data, content_type="application/manifest+json")
+
+
+
 def is_trainer(user):
     return hasattr(user, 'trainer')
 
@@ -38,6 +80,23 @@ def _format_trainer_name(trainer_obj):
     if not trainer_obj or not trainer_obj.user:
         return ''
     return trainer_obj.user.get_full_name() or trainer_obj.user.username
+
+
+def _get_arena_name(obj):
+    if not obj:
+        return ''
+    custom = getattr(obj, 'custom_arena', None)
+    if custom and custom.strip():
+        return custom.strip()
+    arena = getattr(obj, 'arena', None)
+    return arena.name if arena else ''
+
+
+def _is_custom_arena(obj):
+    if not obj:
+        return False
+    custom = getattr(obj, 'custom_arena', None)
+    return bool(custom and custom.strip())
 
 
 def _get_rule_trainers(rule):
@@ -155,6 +214,8 @@ def profile(request):
                 'finish_time': s.finish_time,
                 'training_type': s.training_type,
                 'arena': s.arena,
+                'arena_name': _get_arena_name(s),
+                'is_custom_arena': _is_custom_arena(s),
                 'group': s.group,
                 'group_title': s.group.title if s.group else '',
                 'trainer': s.trainer,
@@ -281,6 +342,9 @@ def get_weekly_schedules_for_user(user, start_date, end_date, selected_group=Non
                     'finish_time': finish_dt,
                     'training_type': rule.training_type,
                     'arena': rule.arena,
+                    'custom_arena': rule.custom_arena,
+                    'arena_name': _get_arena_name(rule),
+                    'is_custom_arena': _is_custom_arena(rule),
                     'group': rule.group,
                     'group_title': rule.group.title,
                     'trainer': trainer_obj,
@@ -313,6 +377,11 @@ def build_month(year, month, trainings_qs, group_schedules=None):
                 else:
                     day_trainings = list(trainings_qs.filter(start_time__date=day))
 
+                for s_item in day_trainings:
+                    if hasattr(s_item, 'arena_name') is False:
+                        s_item.arena_name = _get_arena_name(s_item)
+                        s_item.is_custom_arena = _is_custom_arena(s_item)
+
                 if group_schedules and day in group_schedules:
                     for group_training in group_schedules[day]:
                         group_obj = group_training.get('group')
@@ -323,6 +392,9 @@ def build_month(year, month, trainings_qs, group_schedules=None):
                             'finish_time': group_training['finish_time'],
                             'training_type': group_training.get('training_type'),
                             'arena': group_training.get('arena'),
+                            'custom_arena': group_training.get('custom_arena'),
+                            'arena_name': group_training.get('arena_name', ''),
+                            'is_custom_arena': group_training.get('is_custom_arena', False),
                             'group': group_obj,
                             'group_title': group_obj.title if group_obj else '',
                             'trainer': group_training.get('trainer'),
@@ -428,6 +500,8 @@ def calendar_view(request):
     all_schedules = list(base_qs)
     for s in all_schedules:
         s.response_status = user_responses.get(s.id, 'accepted')
+        s.arena_name = _get_arena_name(s)
+        s.is_custom_arena = _is_custom_arena(s)
 
     group_schedules_by_date = get_weekly_schedules_for_user(
         user, start_of_week, end_of_week + timedelta(days=1), selected_group=selected_group
@@ -448,6 +522,9 @@ def calendar_view(request):
                     'finish_time': gt['finish_time'],
                     'training_type': gt.get('training_type'),
                     'arena': gt.get('arena'),
+                    'custom_arena': gt.get('custom_arena'),
+                    'arena_name': gt.get('arena_name', ''),
+                    'is_custom_arena': gt.get('is_custom_arena', False),
                     'group': group_obj,
                     'group_title': group_obj.title if group_obj else '',
                     'trainer': gt.get('trainer'),
@@ -528,6 +605,8 @@ def calendar_day_view(request, day):
             status='scheduled'
         ).select_related('training_type', 'arena', 'group', 'sportsman', 'trainer__user')
         for s in group_schedules:
+            s.arena_name = _get_arena_name(s)
+            s.is_custom_arena = _is_custom_arena(s)
             trainings.append(s)
 
     elif hasattr(request.user, 'trainer'):
@@ -537,6 +616,8 @@ def calendar_day_view(request, day):
             status='scheduled'
         ).select_related('training_type', 'arena', 'group', 'sportsman', 'trainer__user')
         for s in trainer_schedules:
+            s.arena_name = _get_arena_name(s)
+            s.is_custom_arena = _is_custom_arena(s)
             trainings.append(s)
 
     elif hasattr(request.user, 'sportsman'):
@@ -551,6 +632,8 @@ def calendar_day_view(request, day):
             item = r.schedule
             item.response_status = r.status
             item.response_id = r.id
+            item.arena_name = _get_arena_name(item)
+            item.is_custom_arena = _is_custom_arena(item)
             trainings.append(item)
 
     trainings.sort(key=lambda x: x.start_time if hasattr(x, 'start_time') else x['start_time'])
@@ -1061,7 +1144,11 @@ def methodist_export_schedule_excel(request):
         time_str = f"{slot.start_time.strftime('%H:%M')} — {slot.finish_time.strftime('%H:%M')}"
         group_title = slot.group.title
         type_name = slot.training_type.name
-        arena_name = slot.arena.name if slot.arena else "—"
+        arena_raw = _get_arena_name(slot)
+        if _is_custom_arena(slot) and arena_raw:
+            arena_name = f"! {arena_raw}"
+        else:
+            arena_name = arena_raw or "—"
         trainer_names = [_format_trainer_name(t) for t in _get_rule_trainers(slot)]
         trainer_name = ", ".join([n for n in trainer_names if n])
 
@@ -1088,7 +1175,7 @@ def methodist_export_schedule_excel(request):
         ws.row_dimensions[current_row].height = 20
         current_row += 1
 
-    col_widths = {1: 18, 2: 18, 3: 20, 4: 24, 5: 22, 6: 32}
+    col_widths = {1: 18, 2: 18, 3: 20, 4: 24, 5: 26, 6: 32}
     for col_idx, width in col_widths.items():
         col_letter = openpyxl.utils.get_column_letter(col_idx)
         ws.column_dimensions[col_letter].width = width
@@ -1172,6 +1259,8 @@ def methodist_dashboard(request):
         for slot in schedule_slots:
             names = [_format_trainer_name(t) for t in _get_rule_trainers(slot)]
             slot.trainers_display = ", ".join([n for n in names if n])
+            slot.arena_display = _get_arena_name(slot)
+            slot.is_custom_arena_flag = _is_custom_arena(slot)
 
         active_invitation = invitations_by_group.get(selected_group.id)
 
@@ -1333,9 +1422,13 @@ def methodist_add_schedule_slot(request):
         training_type_id = request.POST.get('training_type_id')
         training_type = get_object_or_404(TrainingType, id=training_type_id)
 
+        custom_arena = (request.POST.get('custom_arena') or '').strip()
         arena_id = request.POST.get('arena_id')
         arena_obj = None
-        if arena_id:
+        if custom_arena:
+            # Разовая арена не сохраняется в справочник Arena
+            arena_obj = None
+        elif arena_id:
             arena_obj = get_object_or_404(Arena, Q(id=arena_id) & (Q(school=school) | Q(school__isnull=True)))
 
         week_start_raw = request.POST.get('week_start') or request.POST.get('valid_from')
@@ -1357,13 +1450,14 @@ def methodist_add_schedule_slot(request):
             trainer=primary_trainer,
             training_type=training_type,
             arena=arena_obj,
+            custom_arena=custom_arena or None,
             valid_from=valid_from,
             valid_until=valid_until
         )
         slot.trainers.set(selected_trainers)
 
         trainers_str = ", ".join([_format_trainer_name(t) for t in selected_trainers if _format_trainer_name(t)])
-        arena_str = arena_obj.name if arena_obj else ""
+        arena_str = _get_arena_name(slot)
 
         if is_ajax:
             return JsonResponse({
@@ -1374,6 +1468,7 @@ def methodist_add_schedule_slot(request):
                     'time': f"{slot.start_time.strftime('%H:%M')} — {slot.finish_time.strftime('%H:%M')}",
                     'type': slot.training_type.name,
                     'arena': arena_str,
+                    'is_custom_arena': bool(custom_arena),
                     'trainer': trainers_str,
                     'delete_url': reverse('users:methodist_delete_schedule_slot', args=[slot.id])
                 }
@@ -1629,6 +1724,7 @@ def methodist_clear_group_schedule(request, group_id):
         return redirect(f"{reverse('users:methodist_dashboard')}?group_id={group.id}{suffix}")
     return redirect('users:methodist_dashboard')
 
+
 def _build_attendance_report_data(school, group, period, ref_date):
     """
     Собирает матрицу и сводную статистику посещаемости группы за period ('week', 'month', 'year').
@@ -1665,7 +1761,6 @@ def _build_attendance_report_data(school, group, period, ref_date):
         ).select_related('weekly_schedule__training_type', 'sportsman')
     )
 
-    # Группируем отметки по (sportsman_id, date) — если в один день было 2 урока, сохраняем список статусов
     att_by_sp_date = {}
     recorded_dates = set()
     for att in attendances:
@@ -1675,7 +1770,6 @@ def _build_attendance_report_data(school, group, period, ref_date):
     status_short = {'present': 'Б', 'absent': 'Н', 'excused': 'У'}
 
     if period in ('week', 'month'):
-        # Дополняем датами из расписания группы на этот период (кроме отменённых)
         rules = list(
             GroupWeeklySchedule.objects.filter(
                 group=group,
@@ -1725,7 +1819,6 @@ def _build_attendance_report_data(school, group, period, ref_date):
                     st = statuses[0]
                     cells.append({'text': status_short.get(st, '—'), 'code': st})
                 else:
-                    # Несколько тренировок за один день
                     txt = "/".join(status_short.get(st, '?') for st in statuses)
                     dominant = 'absent' if 'absent' in statuses else ('excused' if 'excused' in statuses else 'present')
                     cells.append({'text': txt, 'code': dominant})
@@ -1745,11 +1838,9 @@ def _build_attendance_report_data(school, group, period, ref_date):
             })
 
     else:
-        # Годовой разрез: 12 месяцев
         short_months = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
         columns = [{'key': m, 'label': short_months[m - 1]} for m in range(1, 13)]
 
-        # Агрегация по (sportsman_id, month)
         monthly_counts = {}
         for att in attendances:
             key = (att.sportsman_id, att.date.month)
@@ -1829,7 +1920,6 @@ def methodist_attendance_report(request):
     elif selected_group_id:
         selected_group = get_object_or_404(TrainingGroup, id=selected_group_id, school=school)
 
-    # Навигация вперёд/назад для выбранного периода
     if period == 'week':
         w_start, _ = _week_bounds(ref_date)
         prev_date = (w_start - timedelta(days=7)).strftime('%Y-%m-%d')
@@ -1948,7 +2038,6 @@ def methodist_export_attendance_excel(request):
                 cell.alignment = align_center
                 cell.font = font_regular
 
-            # Подсветка ячеек периодов
             if 3 <= col_idx < 3 + len(report['columns']):
                 code = row['cells'][col_idx - 3]['code']
                 if code == 'present':

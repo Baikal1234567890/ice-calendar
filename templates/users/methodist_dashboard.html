@@ -180,7 +180,7 @@
                         <option value="">-- Выберите группу --</option>
                         {% for g in groups %}
                             <option value="{{ g.id }}" {% if selected_group and selected_group.id == g.id %}selected{% endif %}>
-                                {{ g.title }} (Спортсменов: {{ g.sportsmen.count }})
+                                {{ g.title }}
                             </option>
                         {% endfor %}
                     </select>
@@ -195,7 +195,7 @@
                         <i class="bi bi-file-earmark-spreadsheet me-1"></i>Сводка группы
                     </a>
                     <a href="{% url 'users:methodist_people' %}?group_id={{ selected_group.id }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-                        <i class="bi bi-people me-1"></i>Состав группы ({{ selected_group.sportsmen.count }})
+                        <i class="bi bi-people me-1"></i>Состав группы
                     </a>
                     <form method="post" action="{% url 'users:methodist_clear_group_schedule' selected_group.id %}"
                           onsubmit="return confirm('Очистить расписание группы «{{ selected_group.title }}» за выбранную неделю {{ week_start|date:'d.m.Y' }} — {{ week_end|date:'d.m.Y' }}?');"
@@ -228,7 +228,8 @@
                                      data-slot-id="{{ slot.id }}"
                                      data-time="{{ slot.start_time|time:'H:i' }} — {{ slot.finish_time|time:'H:i' }}"
                                      data-type="{{ slot.training_type.name }}"
-                                     data-arena="{{ slot.arena.name|default:'' }}"
+                                     data-arena="{{ slot.get_arena_display }}"
+                                     data-custom-arena="{% if slot.custom_arena %}1{% else %}0{% endif %}"
                                      data-trainer="{{ slot.trainers_display|default:slot.trainer.user.get_full_name|default:slot.trainer.user.username }}"
                                      data-delete-url="{% url 'users:methodist_delete_schedule_slot' slot.id %}">
                                     <div class="pe-2">
@@ -236,9 +237,12 @@
                                         <div class="small text-muted mt-1" style="font-size: 0.8rem;">
                                             <i class="bi bi-clock me-1"></i>{{ slot.start_time|time:"H:i" }} — {{ slot.finish_time|time:"H:i" }}
                                         </div>
-                                        {% if slot.arena %}
+                                        {% if slot.get_arena_display %}
                                         <div class="small text-warning mt-1" style="font-size: 0.8rem;">
-                                            <i class="bi bi-geo-alt me-1"></i>{{ slot.arena.name }}
+                                            <i class="bi bi-geo-alt me-1"></i>{{ slot.get_arena_display }}
+                                            {% if slot.custom_arena %}
+                                                <span class="badge bg-warning text-dark fw-bold ms-1" title="Разовая арена / адрес (не сохраняется в базу)">!</span>
+                                            {% endif %}
                                         </div>
                                         {% endif %}
                                         <div class="small text-muted mt-1" style="font-size: 0.8rem;">
@@ -299,7 +303,7 @@
                             <label class="form-label small fw-bold mb-1 text-muted">Конец:</label>
                             <input type="time" name="finish_time" id="inputFinishTime" class="form-control form-control-sm" required>
                         </div>
-                        <div class="col-12 col-md-3">
+                        <div class="col-12 col-md-6">
                             <label class="form-label small fw-bold mb-1 text-muted">Вид:</label>
                             <select name="training_type_id" id="inputTrainingType" class="form-select form-select-sm" required>
                                 <option value="" selected disabled>-- Выберите --</option>
@@ -308,14 +312,18 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-12 col-md-3">
-                            <label class="form-label small fw-bold mb-1 text-muted">Арена:</label>
+                        <div class="col-12 col-md-6 mt-2">
+                            <label class="form-label small fw-bold mb-1 text-muted">Арена из списка:</label>
                             <select name="arena_id" id="inputArena" class="form-select form-select-sm">
                                 <option value="" selected>-- Не указана --</option>
                                 {% for ar in arenas %}
                                     <option value="{{ ar.id }}">{{ ar.name }}</option>
                                 {% endfor %}
                             </select>
+                        </div>
+                        <div class="col-12 col-md-6 mt-2">
+                            <label class="form-label small fw-bold mb-1 text-muted">Или разовая арена / адрес (не в базу):</label>
+                            <input type="text" name="custom_arena" id="inputCustomArena" class="form-control form-control-sm" placeholder="Например: СК «Олимп», ул. Спортивная, 5">
                         </div>
                         <div class="col-12 mt-2">
                             <label class="form-label small fw-bold mb-1 text-muted">Тренеры (можно выбрать нескольких):</label>
@@ -363,6 +371,7 @@ function openDayEditor(dayIdx, dayName) {
     document.getElementById('inputFinishTime').value = '';
     document.getElementById('inputTrainingType').selectedIndex = 0;
     document.getElementById('inputArena').selectedIndex = 0;
+    document.getElementById('inputCustomArena').value = '';
     document.querySelectorAll('.trainer-checkbox').forEach(cb => {
         cb.checked = false;
     });
@@ -385,8 +394,10 @@ function renderModalSlots() {
         const time = slotEl.dataset.time;
         const type = slotEl.dataset.type;
         const arena = slotEl.dataset.arena;
+        const isCustom = slotEl.dataset.customArena === '1';
         const trainer = slotEl.dataset.trainer;
         const deleteUrl = slotEl.dataset.deleteUrl;
+        const badgeHtml = isCustom ? '<span class="badge bg-warning text-dark fw-bold ms-1" title="Разовая арена / адрес">!</span>' : '';
 
         const row = document.createElement('div');
         row.className = 'p-2 mb-2 bg-dark border border-secondary rounded-3 d-flex justify-content-between align-items-center';
@@ -396,7 +407,7 @@ function renderModalSlots() {
                 <div class="small text-muted mt-1" style="font-size: 0.8rem;">
                     <i class="bi bi-clock me-1"></i>${time}
                 </div>
-                ${arena ? `<div class="small text-warning mt-1" style="font-size: 0.8rem;"><i class="bi bi-geo-alt me-1"></i>${arena}</div>` : ''}
+                ${arena ? `<div class="small text-warning mt-1" style="font-size: 0.8rem;"><i class="bi bi-geo-alt me-1"></i>${arena}${badgeHtml}</div>` : ''}
                 <div class="small text-muted mt-1" style="font-size: 0.8rem;">
                     <i class="bi bi-people me-1"></i>${trainer}
                 </div>
@@ -465,6 +476,7 @@ if (addSlotForm) {
         })
         .then(data => {
             const slot = data.slot;
+            const badgeHtml = slot.is_custom_arena ? '<span class="badge bg-warning text-dark fw-bold ms-1" title="Разовая арена / адрес">!</span>' : '';
             const newElem = document.createElement('div');
             newElem.className = 'p-2 mb-2 bg-dark border border-secondary rounded-3 d-flex justify-content-between align-items-center schedule-slot-item';
             newElem.id = 'slot-' + slot.id;
@@ -472,6 +484,7 @@ if (addSlotForm) {
             newElem.dataset.time = slot.time;
             newElem.dataset.type = slot.type;
             newElem.dataset.arena = slot.arena || '';
+            newElem.dataset.customArena = slot.is_custom_arena ? '1' : '0';
             newElem.dataset.trainer = slot.trainer;
             newElem.dataset.deleteUrl = slot.delete_url;
 
@@ -481,7 +494,7 @@ if (addSlotForm) {
                     <div class="small text-muted mt-1" style="font-size: 0.8rem;">
                         <i class="bi bi-clock me-1"></i>${slot.time}
                     </div>
-                    ${slot.arena ? `<div class="small text-warning mt-1" style="font-size: 0.8rem;"><i class="bi bi-geo-alt me-1"></i>${slot.arena}</div>` : ''}
+                    ${slot.arena ? `<div class="small text-warning mt-1" style="font-size: 0.8rem;"><i class="bi bi-geo-alt me-1"></i>${slot.arena}${badgeHtml}</div>` : ''}
                     <div class="small text-muted mt-1" style="font-size: 0.8rem;">
                         <i class="bi bi-people me-1"></i>${slot.trainer}
                     </div>
@@ -495,6 +508,7 @@ if (addSlotForm) {
             renderModalSlots();
             document.getElementById('inputStartTime').value = '';
             document.getElementById('inputFinishTime').value = '';
+            document.getElementById('inputCustomArena').value = '';
             document.querySelectorAll('.trainer-checkbox').forEach(cb => {
                 cb.checked = false;
             });

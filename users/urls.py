@@ -6,6 +6,8 @@ from users.views import join_trainer_by_invitation
 app_name = 'users'
 
 urlpatterns = [
+    path('manifest.json', views.web_manifest, name='web_manifest'),
+
     path('profile/', views.profile, name='profile'),
     path('register/', views.register, name='register'),
     path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),

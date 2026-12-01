@@ -134,6 +134,7 @@ class Schedule(models.Model):
 
     training_type = models.ForeignKey('TrainingType', on_delete=models.CASCADE, verbose_name='Тип тренировки')
     arena = models.ForeignKey('Arena', on_delete=models.SET_NULL, null=True, blank=True, verbose_name='Арена')
+    custom_arena = models.CharField(max_length=255, blank=True, null=True, verbose_name='Разовая арена / адрес')
     start_time = models.DateTimeField(verbose_name='Время начала')
     finish_time = models.DateTimeField(verbose_name='Время окончания')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='scheduled', verbose_name='Статус')
@@ -146,6 +147,11 @@ class Schedule(models.Model):
     class Meta:
         verbose_name = 'расписание'
         verbose_name_plural = 'расписания'
+
+    def get_arena_display(self):
+        if self.custom_arena and self.custom_arena.strip():
+            return self.custom_arena.strip()
+        return self.arena.name if self.arena else ''
 
     def __str__(self):
         return f"{self.training_type} — {self.start_time:%d.%m.%Y %H:%M}"
@@ -268,6 +274,12 @@ class GroupWeeklySchedule(models.Model):
         related_name='weekly_schedules',
         verbose_name='Арена'
     )
+    custom_arena = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name='Разовая арена / адрес'
+    )
     trainer = models.ForeignKey(
         'Trainer',
         on_delete=models.CASCADE,
@@ -287,6 +299,11 @@ class GroupWeeklySchedule(models.Model):
         verbose_name = 'регулярное занятие группы'
         verbose_name_plural = 'регулярные занятия групп (школьное расписание)'
         ordering = ['group', 'weekday', 'start_time']
+
+    def get_arena_display(self):
+        if self.custom_arena and self.custom_arena.strip():
+            return self.custom_arena.strip()
+        return self.arena.name if self.arena else ''
 
     def get_all_trainers(self):
         result = []

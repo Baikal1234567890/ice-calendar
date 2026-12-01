@@ -178,24 +178,27 @@
 
                         <!-- Метаданные -->
                         <div class="d-flex flex-wrap my-1">
-                            {% if t.arena %}
+                            {% if t.arena_name or t.arena %}
                             <div class="meta-item">
                                 <i class="bi bi-geo-alt text-warning"></i>
-                                <span>Арена: <strong class="text-white">{{ t.arena.name }}</strong></span>
+                                <span>Арена: <strong class="text-white">{{ t.arena_name|default:t.arena.name }}</strong></span>
+                                {% if t.is_custom_arena or t.custom_arena %}
+                                    <span class="badge bg-warning text-dark fw-bold ms-1" title="Разовая арена / адрес">!</span>
+                                {% endif %}
                             </div>
                             {% endif %}
 
-                            {% if t.type == 'individual' or t.sportsman %}
-                                <div class="meta-item">
-                                    <i class="bi bi-person text-success"></i>
-                                    <span>Спортсмен: <strong class="text-white">{{ t.sportsman.user.get_full_name|default:t.sportsman.user.username|default:"Не указан" }}</strong></span>
-                                </div>
-                            {% else %}
-                                {% if t.group %}
-                                <div class="meta-item">
-                                    <i class="bi bi-collection text-info"></i>
-                                    <span>Группа: <strong class="text-white">{{ t.group.title }}</strong></span>
-                                </div>
+                            {% if not user.sportsman %}
+                                {% if t.type == 'individual' or t.sportsman %}
+                                    <div class="meta-item">
+                                        <i class="bi bi-person text-success"></i>
+                                        <span>Спортсмен: <strong class="text-white">{{ t.sportsman.user.get_full_name|default:t.sportsman.user.username|default:"Не указан" }}</strong></span>
+                                    </div>
+                                {% elif t.group %}
+                                    <div class="meta-item">
+                                        <i class="bi bi-collection text-info"></i>
+                                        <span>Группа: <strong class="text-white">{{ t.group.title }}</strong></span>
+                                    </div>
                                 {% endif %}
                             {% endif %}
 

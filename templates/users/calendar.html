@@ -153,7 +153,6 @@
     .legend-replacement { background-color: #A855F7; }
     .legend-cancelled { background-color: #EF4444; }
 
-    /* Единый цвет для выходных (суббота и воскресенье) в шапке */
     .weekend-col {
         color: #93C5FD !important;
     }
@@ -167,6 +166,11 @@
 
     .table-bordered>:not(caption)>*>* {
         border-color: var(--calendar-border);
+    }
+
+    .mobile-training-link:hover .card {
+        border-color: rgba(59, 130, 246, 0.5) !important;
+        transform: translateY(-1px);
     }
 </style>
 {% endblock %}
@@ -227,7 +231,6 @@
     <!-- МОБИЛЬНАЯ ВЕРСИЯ В СТИЛЕ МЭШ (только на телефонах) -->
     <!-- ========================================== -->
     <div class="d-lg-none">
-        <!-- Панель выбора периода (недели) -->
         <div class="card border-0 shadow-sm mb-3 bg-dark p-3">
             <div class="d-flex justify-content-between align-items-center">
                 <a href="?week={{ prev_week_date }}{% if selected_group %}&group_id={{ selected_group.id }}{% endif %}" class="btn btn-sm btn-outline-secondary text-white border-0">
@@ -246,7 +249,6 @@
                 </a>
             </div>
 
-            <!-- Кнопка быстрого возврата на текущую неделю -->
             <div class="text-center mt-2">
                 <a href="{% url 'users:calendar' %}{% if selected_group %}?group_id={{ selected_group.id }}{% endif %}" class="text-decoration-none small text-primary">
                     <i class="bi bi-calendar-event me-1"></i>К текущей неделе
@@ -254,7 +256,6 @@
             </div>
         </div>
 
-        <!-- Горизонтальная лента дней текущей недели (ровно 7 дней) с разделением на прошедшие и текущие -->
         <div class="d-flex gap-2 pb-3 mb-3 justify-content-between" id="mobileDaysScroll">
             {% for day in mobile_week_days %}
                 <button type="button"
@@ -275,14 +276,15 @@
             {% endfor %}
         </div>
 
-        <!-- Контейнер для расписания выбранного дня недели -->
         <div id="mobileDayContent">
             {% for day in mobile_week_days %}
                 <div class="mobile-day-schedule" id="schedule-{{ day.date|date:'Y-m-d' }}" style="display: none;">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="fw-bold text-white mb-0">
-                            {{ day.date|date:"j F Y" }}
-                        </h5>
+                        <a href="{% url 'users:calendar_day' day.date|date:'Y-m-d' %}{% if selected_group %}?group_id={{ selected_group.id }}{% endif %}" class="text-decoration-none">
+                            <h5 class="fw-bold text-white mb-0">
+                                {{ day.date|date:"j F Y" }} <i class="bi bi-box-arrow-up-right small text-primary ms-1"></i>
+                            </h5>
+                        </a>
                         <span class="badge bg-secondary bg-opacity-25 text-light">
                             Занятий: {{ day.trainings|length }}
                         </span>
@@ -291,61 +293,83 @@
                     {% if day.trainings %}
                         <div class="d-flex flex-column gap-3">
                             {% for training in day.trainings %}
-                                <div class="card border-0 shadow-sm p-3" style="background: #1A1D26; border: 1px solid rgba(255,255,255,0.08);">
-                                    <div class="d-flex justify-content-between align-items-start mb-2">
-                                        <h6 class="fw-bold text-white mb-0">{{ training.training_type.name }}</h6>
+                                <a href="{% url 'users:calendar_day' day.date|date:'Y-m-d' %}{% if selected_group %}?group_id={{ selected_group.id }}{% endif %}" class="text-decoration-none mobile-training-link d-block">
+                                    <div class="card border-0 shadow-sm p-3" style="background: #1A1D26; border: 1px solid rgba(255,255,255,0.08);">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <h6 class="fw-bold text-white mb-0">{{ training.training_type.name }}</h6>
 
-                                        <!-- Статусы тренировок по легенде -->
-                                        {% if training.is_cancelled %}
-                                            <span class="event-pill event-cancelled mb-0 px-2 py-1">
-                                                <i class="bi bi-x-circle-fill me-1"></i>Отменено
-                                            </span>
-                                        {% elif training.is_replacement %}
-                                            <span class="event-pill event-replacement mb-0 px-2 py-1">
-                                                <i class="bi bi-arrow-repeat me-1"></i>Замена
-                                            </span>
-                                        {% elif training.response_status == 'waiting' %}
-                                            <span class="event-pill event-waiting mb-0 px-2 py-1">
-                                                <i class="bi bi-hourglass-split me-1"></i>Ждет ответа
-                                            </span>
-                                        {% elif training.is_regular_group or training.type == 'group' %}
-                                            <span class="event-pill event-group mb-0 px-2 py-1">
-                                                <i class="bi bi-people-fill me-1"></i>Группа
-                                            </span>
+                                            {% if training.is_cancelled %}
+                                                <span class="event-pill event-cancelled mb-0 px-2 py-1">
+                                                    <i class="bi bi-x-circle-fill me-1"></i>Отменено
+                                                </span>
+                                            {% elif training.is_replacement %}
+                                                <span class="event-pill event-replacement mb-0 px-2 py-1">
+                                                    <i class="bi bi-arrow-repeat me-1"></i>Замена
+                                                </span>
+                                            {% elif training.response_status == 'waiting' %}
+                                                <span class="event-pill event-waiting mb-0 px-2 py-1">
+                                                    <i class="bi bi-hourglass-split me-1"></i>Ждет ответа
+                                                </span>
+                                            {% elif training.is_regular_group or training.type == 'group' %}
+                                                <span class="event-pill event-group mb-0 px-2 py-1">
+                                                    <i class="bi bi-people-fill me-1"></i>Группа
+                                                </span>
+                                            {% else %}
+                                                <span class="event-pill event-individual mb-0 px-2 py-1">
+                                                    <i class="bi bi-person-fill me-1"></i>Индивидуальная
+                                                </span>
+                                            {% endif %}
+                                        </div>
+
+                                        <p class="small text-muted mb-1">
+                                            <i class="bi bi-clock me-1"></i> Время: {{ training.start_time|time:"H:i" }} — {{ training.finish_time|time:"H:i" }}
+                                        </p>
+
+                                        {% if user_role == 'sportsman' %}
+                                            {% if training.arena_name or training.arena %}
+                                                <p class="small text-muted mb-0">
+                                                    <i class="bi bi-geo-alt me-1 text-warning"></i> Арена: <strong class="text-white">{{ training.arena_name|default:training.arena.name }}</strong>
+                                                    {% if training.is_custom_arena or training.custom_arena %}
+                                                        <span class="badge bg-warning text-dark fw-bold ms-1">!</span>
+                                                    {% endif %}
+                                                </p>
+                                            {% endif %}
                                         {% else %}
-                                            <span class="event-pill event-individual mb-0 px-2 py-1">
-                                                <i class="bi bi-person-fill me-1"></i>Индивидуальная
-                                            </span>
+                                            {% if training.arena_name or training.arena %}
+                                                <p class="small text-muted mb-1">
+                                                    <i class="bi bi-geo-alt me-1 text-warning"></i> Арена: <strong class="text-white">{{ training.arena_name|default:training.arena.name }}</strong>
+                                                    {% if training.is_custom_arena or training.custom_arena %}
+                                                        <span class="badge bg-warning text-dark fw-bold ms-1">!</span>
+                                                    {% endif %}
+                                                </p>
+                                            {% endif %}
+                                            {% if training.type == 'individual' or not training.is_regular_group and not training.group %}
+                                                <p class="small text-muted mb-0">
+                                                    <i class="bi bi-person me-1"></i> Спортсмен: <strong class="text-white">{{ training.sportsman.user.get_full_name|default:training.sportsman.user.username|default:"Не указан" }}</strong>
+                                                </p>
+                                            {% else %}
+                                                <p class="small text-muted mb-0">
+                                                    <i class="bi bi-collection me-1"></i> Группа: <strong class="text-white">{{ training.group_title|default:training.group.title }}</strong>
+                                                </p>
+                                            {% endif %}
+                                        {% endif %}
+
+                                        {% if user_role == 'trainer' and training.is_regular_group %}
+                                            <div class="small text-success mt-2 fw-semibold">
+                                                <i class="bi bi-clipboard-check me-1"></i>Открыть для отметки посещаемости →
+                                            </div>
                                         {% endif %}
                                     </div>
-
-                                    <p class="small text-muted mb-1">
-                                        <i class="bi bi-clock me-1"></i> Время: {{ training.start_time|time:"H:i" }} — {{ training.finish_time|time:"H:i" }}
-                                    </p>
-
-                                    <!-- Умное отображение участников вместо имени тренера -->
-                                    {% if training.type == 'individual' or not training.is_regular_group and not training.group %}
-                                        <p class="small text-muted mb-0">
-                                            <i class="bi bi-person me-1"></i> Спортсмен: <strong class="text-white">{{ training.sportsman.user.get_full_name|default:training.sportsman.user.username|default:"Не указан" }}</strong>
-                                        </p>
-                                    {% else %}
-                                        <p class="small text-muted mb-0">
-                                            <i class="bi bi-collection me-1"></i> Группа: <strong class="text-white">{{ training.group_title|default:training.group.title }}</strong>
-                                        </p>
-                                        {% if training.group and training.group.sportsmen.exists %}
-                                            <p class="small text-muted mb-0 mt-1">
-                                                <i class="bi bi-people me-1"></i> Учеников в группе: <strong class="text-white">{{ training.group.sportsmen.count }} чел.</strong>
-                                            </p>
-                                        {% endif %}
-                                    {% endif %}
-                                </div>
+                                </a>
                             {% endfor %}
                         </div>
                     {% else %}
-                        <div class="card border-0 shadow-sm p-4 text-center" style="background: #1A1D26; border: 1px solid rgba(255,255,255,0.08);">
-                            <i class="bi bi-calendar-check fs-1 text-muted opacity-50 mb-2"></i>
-                            <p class="text-muted mb-0">На этот день тренировок нет</p>
-                        </div>
+                        <a href="{% url 'users:calendar_day' day.date|date:'Y-m-d' %}{% if selected_group %}?group_id={{ selected_group.id }}{% endif %}" class="text-decoration-none d-block">
+                            <div class="card border-0 shadow-sm p-4 text-center" style="background: #1A1D26; border: 1px solid rgba(255,255,255,0.08);">
+                                <i class="bi bi-calendar-check fs-1 text-muted opacity-50 mb-2"></i>
+                                <p class="text-muted mb-0">На этот день тренировок нет</p>
+                            </div>
+                        </a>
                     {% endif %}
                 </div>
             {% endfor %}
@@ -361,7 +385,6 @@
             <i class="bi bi-arrow-left-right me-1"></i>Листайте сетку вправо/влево, если дни выходят за рамки экрана
         </div>
 
-        <!-- Календарная сетка по месяцам -->
         {% for month in months %}
         <div class="card shadow-sm mb-4 border-0 overflow-hidden">
             <div class="card-header bg-dark text-white py-3 px-3 d-flex align-items-center border-bottom border-secondary">
@@ -433,7 +456,11 @@
                                                         <div class="event-pill event-group" title="Групповая тренировка">
                                                             <i class="bi bi-people-fill me-1"></i>
                                                             <span class="event-time">{{ t.start_time|time:"H:i" }}</span>
-                                                            <span>{{ t.training_type.name|default:t.group.title|default:'Группа' }}</span>
+                                                            {% if user_role == 'sportsman' and t.arena_name %}
+                                                                <span>{{ t.arena_name }}{% if t.is_custom_arena %} !{% endif %}</span>
+                                                            {% else %}
+                                                                <span>{{ t.training_type.name|default:t.group.title|default:'Группа' }}</span>
+                                                            {% endif %}
                                                         </div>
                                                     {% endif %}
 
@@ -472,7 +499,6 @@
 
 </div>
 
-<!-- Скрипт переключения дней для мобильной версии -->
 <script>
     function selectMobileDay(dateStr, element) {
         document.querySelectorAll('.mobile-day-btn').forEach(btn => {
