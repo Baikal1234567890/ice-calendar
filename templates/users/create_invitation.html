@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Создать тренировку{% endblock %}
+
+{% block extra_head %}
+<style>
+    :root {
+        --card-bg: #1A1D26;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text-main: #F3F4F6;
+        --text-muted: #9CA3AF;
+    }
+
+    .card {
+        background-color: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        color: var(--text-main);
+        border-radius: 20px;
+    }
+
+    .form-control, .form-select {
+        background-color: #222634 !important;
+        border-color: rgba(255, 255, 255, 0.1) !important;
+        color: #FFFFFF !important;
+        border-radius: 12px;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #3B82F6 !important;
+        box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.25);
+    }
+
+    .sportsman-select-box {
+        max-height: 240px;
+        overflow-y: auto;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 14px;
+        padding: 12px;
+        background: #222634;
+    }
+
+    .sportsman-schedule-row {
+        background: #1A1D26;
+        border: 1px solid var(--card-border);
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+    }
+
+    .time-slot-badge {
+        font-size: 0.82rem;
+        padding: 6px 12px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        margin-right: 6px;
+        margin-bottom: 6px;
+        font-weight: 500;
+    }
+    .slot-busy {
+        background-color: rgba(239, 68, 68, 0.15);
+        color: #F87171;
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .slot-free {
+        background-color: rgba(16, 185, 129, 0.15);
+        color: #34D399;
+        border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+    .sportsman-name-badge {
+        font-weight: 600;
+        color: #FFFFFF;
+        font-size: 0.95rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 840px;">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white py-3 px-4 border-bottom border-secondary">
+            <h4 class="mb-0 fw-bold text-white fs-5">
+                <i class="bi bi-calendar-plus me-2 text-primary"></i>Назначить занятие
+            </h4>
+        </div>
+        <div class="card-body p-4">
+            <form method="post" id="invitationForm">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger d-flex align-items-center mb-4 border-secondary">
+                    <i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i>
+                    <div>
+                        {% for error in form.non_field_errors %}
+                            <div>{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- 1. Выбор спортсменов с поисковой строкой -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-muted small">
+                        <i class="bi bi-people-fill me-1 text-primary"></i>Выберите одного или нескольких спортсменов:
+                    </label>
+
+                    <!-- Поисковая строка -->
+                    <div class="mb-2">
+                        <input type="text" id="sportsmanSearchInput" class="form-control form-control-sm" placeholder="🔍 Введите имя или фамилию для поиска...">
+                    </div>
+
+                    <div class="sportsman-select-box" id="sportsmenListContainer">
+                        {% for choice in form.sportsmen %}
+                            <div class="form-check py-1 sportsman-item-wrapper">
+                                {{ choice.tag }}
+                                <label class="form-check-label text-white" for="{{ choice.id_for_label }}">
+                                    {{ choice.choice_label }}
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    {% if form.sportsmen.errors %}
+                        <div class="text-danger small mt-1">{{ form.sportsmen.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- 2. Тип тренировки -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-muted small">Тип тренировки:</label>
+                    {{ form.training_type }}
+                    {% if form.training_type.errors %}
+                        <div class="text-danger small mt-1">{{ form.training_type.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- 3. Время начала и окончания -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold text-muted small">Время начала:</label>
+                        {{ form.start_time }}
+                        {% if form.start_time.errors %}
+                            <div class="text-danger small mt-1">{{ form.start_time.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold text-muted small">Время окончания:</label>
+                        {{ form.finish_time }}
+                        {% if form.finish_time.errors %}
+                            <div class="text-danger small mt-1">{{ form.finish_time.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 4. Интерактивный виджет занятости -->
+                <div id="availabilityBox" class="card border-0 bg-dark mb-4 d-none border border-secondary">
+                    <div class="card-body p-3">
+                        <h6 class="fw-bold mb-3 d-flex align-items-center text-white small">
+                            <i class="bi bi-clock-history me-2 text-primary"></i>
+                            Занятость выбранных спортсменов на этот день:
+                        </h6>
+                        <div id="sportsmenSlotsList"></div>
+                        <div id="conflictAlert" class="alert alert-warning py-2 px-3 small mt-3 d-none mb-0 bg-dark text-warning border-warning">
+                            <i class="bi bi-exclamation-triangle-fill me-1 text-danger"></i>
+                            <strong>Обнаружена накладка:</strong> Выбранное время пересекается с существующим уроком!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Описание -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-muted small">Описание / заметки (необязательно):</label>
+                    {{ form.description }}
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center pt-2">
+                    <a href="{% url 'users:calendar' %}" class="btn btn-outline-secondary rounded-pill px-4">Отмена</a>
+                    <button type="submit" class="btn btn-primary px-4 fw-bold rounded-pill">
+                        <i class="bi bi-send-fill me-1"></i>Отправить приглашение
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const startInput = document.querySelector('input[name="start_time"]');
+    const finishInput = document.querySelector('input[name="finish_time"]');
+    const sportsmenCheckboxes = document.querySelectorAll('input[name="sportsmen"]');
+    const availabilityBox = document.getElementById("availabilityBox");
+    const sportsmenSlotsList = document.getElementById("sportsmenSlotsList");
+    const conflictAlert = document.getElementById("conflictAlert");
+
+    // Элемент поиска
+    const searchInput = document.getElementById("sportsmanSearchInput");
+
+    let currentSportsmenData = [];
+
+    // Живой поиск спортсменов
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            const query = this.value.toLowerCase().trim();
+            const items = document.querySelectorAll(".sportsman-item-wrapper");
+
+            items.forEach(item => {
+                const labelText = item.querySelector("label").textContent.toLowerCase();
+                if (labelText.includes(query)) {
+                    item.style.display = "";
+                } else {
+                    item.style.display = "none";
+                }
+            });
+        });
+    }
+
+    function getSelectedSportsmanIds() {
+        const ids = [];
+        sportsmenCheckboxes.forEach(cb => { if (cb.checked) ids.push(cb.value); });
+        return ids;
+    }
+
+    function checkAvailability() {
+        const sportsmanIds = getSelectedSportsmanIds();
+        const startVal = startInput.value;
+        if (sportsmanIds.length === 0 || !startVal) {
+            availabilityBox.classList.add("d-none");
+            currentSportsmenData = [];
+            return;
+        }
+
+        const dateStr = startVal.split("T")[0];
+        const params = new URLSearchParams();
+        sportsmanIds.forEach(id => params.append('sportsman_ids[]', id));
+        params.append('date', dateStr);
+
+        fetch(`{% url 'users:sportsman_busy_slots' %}?${params.toString()}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) return;
+                currentSportsmenData = data.sportsmen_data || [];
+                renderSchedules(currentSportsmenData);
+            })
+            .catch(err => console.error(err));
+    }
+
+    function renderSchedules(sportsmenData) {
+        sportsmenSlotsList.innerHTML = "";
+        availabilityBox.classList.remove("d-none");
+
+        if (sportsmenData.length === 0) {
+            availabilityBox.classList.add("d-none");
+            return;
+        }
+
+        sportsmenData.forEach(item => {
+            const card = document.createElement("div");
+            card.className = "sportsman-schedule-row";
+
+            let slotsHtml = "";
+            if (item.busy_slots.length === 0) {
+                slotsHtml = `<span class="time-slot-badge slot-free"><i class="bi bi-check-circle-fill me-1"></i> Полностью свободен</span>`;
+            } else {
+                item.busy_slots.forEach(slot => {
+                    slotsHtml += `<span class="time-slot-badge slot-busy"><i class="bi bi-lock-fill me-1"></i> <strong>${slot.start} — ${slot.finish}</strong> (${slot.title})</span>`;
+                });
+            }
+
+            card.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="sportsman-name-badge"><i class="bi bi-person text-secondary me-1"></i>${item.name}</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center">${slotsHtml}</div>
+            `;
+            sportsmenSlotsList.appendChild(card);
+        });
+        checkConflicts();
+    }
+
+    function checkConflicts() {
+        conflictAlert.classList.add("d-none");
+        if (!startInput.value || !finishInput.value || currentSportsmenData.length === 0) return;
+        const reqStart = startInput.value.split("T")[1];
+        const reqFinish = finishInput.value.split("T")[1];
+        let hasAnyConflict = false;
+
+        currentSportsmenData.forEach(item => {
+            const conflict = item.busy_slots.some(slot => (reqStart < slot.finish && reqFinish > slot.start));
+            if (conflict) hasAnyConflict = true;
+        });
+
+        if (hasAnyConflict) conflictAlert.classList.remove("d-none");
+    }
+
+    sportsmenCheckboxes.forEach(cb => cb.addEventListener("change", checkAvailability));
+    startInput.addEventListener("change", checkAvailability);
+    finishInput.addEventListener("change", checkConflicts);
+});
+</script>
+{% endblock %}

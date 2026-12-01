@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Мои приглашения{% endblock %}
+
+{% block extra_head %}
+<style>
+    :root {
+        --card-bg: #1A1D26;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text-main: #F3F4F6;
+        --text-muted: #9CA3AF;
+    }
+
+    .card {
+        background-color: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        color: var(--text-main);
+        border-radius: 18px;
+    }
+
+    .list-group-item {
+        background-color: #222634 !important;
+        border: 1px solid var(--card-border) !important;
+        border-radius: 14px !important;
+        margin-bottom: 12px;
+        transition: transform 0.2s ease;
+    }
+
+    .list-group-item:hover {
+        transform: translateY(-2px);
+    }
+
+    /* Статусные акценты */
+    .item-waiting {
+        border-left: 4px solid #F59E0B !important;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.05), #222634) !important;
+    }
+    .item-accepted {
+        border-left: 4px solid #10B981 !important;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), #222634) !important;
+    }
+    .item-declined {
+        border-left: 4px solid #EF4444 !important;
+        opacity: 0.75;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3" style="max-width: 900px;">
+    <div class="row">
+        <div class="col-lg-10 mx-auto">
+            <h1 class="mb-4 fw-bold fs-3 text-white">
+                <i class="bi bi-envelope-open me-2 text-primary"></i> Мои приглашения на тренировки
+            </h1>
+
+            {% if responses %}
+                <div class="list-group">
+                    {% for response in responses %}
+                        <div class="list-group-item p-4 {% if response.status == 'waiting' %}item-waiting{% elif response.status == 'accepted' %}item-accepted{% else %}item-declined{% endif %}">
+                            <div class="d-flex w-100 justify-content-between align-items-start flex-column flex-sm-row gap-3">
+                                <div class="flex-grow-1">
+                                    <h5 class="mb-2 fw-bold text-white d-flex align-items-center gap-2">
+                                        {{ response.schedule.training_type.name }}
+                                        <span class="badge fs-7
+                                            {% if response.status == 'waiting' %}bg-warning text-dark
+                                            {% elif response.status == 'accepted' %}bg-success text-white
+                                            {% else %}bg-secondary text-white{% endif %}">
+                                            {{ response.get_status_display }}
+                                        </span>
+                                    </h5>
+                                    <p class="mb-1 text-muted small">
+                                        <i class="bi bi-calendar3 me-1 text-primary"></i>
+                                        {{ response.schedule.start_time|date:"d.m.Y H:i" }} —
+                                        {{ response.schedule.finish_time|date:"H:i" }}
+                                    </p>
+                                    <p class="mb-1 text-muted small">
+                                        <i class="bi bi-person me-1 text-info"></i>
+                                        Тренер: <strong class="text-white">{{ response.schedule.trainer.user.get_full_name|default:response.schedule.trainer.user.username }}</strong>
+                                    </p>
+                                    {% if response.schedule.description %}
+                                        <p class="mb-0 mt-2 text-muted small bg-dark p-2 rounded border border-secondary">
+                                            <i class="bi bi-info-circle me-1"></i>{{ response.schedule.description }}
+                                        </p>
+                                    {% endif %}
+                                </div>
+
+                                {% if response.status == 'waiting' %}
+                                    <div class="d-flex flex-row flex-sm-column gap-2 ms-sm-3 w-100 w-sm-auto">
+                                        <form method="post" action="{% url 'users:accept_schedule' response.id %}" class="flex-fill">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-success btn-sm w-100 rounded-pill px-3 fw-semibold">
+                                                <i class="bi bi-check-circle me-1"></i> Принять
+                                            </button>
+                                        </form>
+                                        <form method="post" action="{% url 'users:decline_schedule' response.id %}" class="flex-fill">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-danger btn-sm w-100 rounded-pill px-3">
+                                                <i class="bi bi-x-circle me-1"></i> Отклонить
+                                            </button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="card border-0 shadow-sm text-center py-5">
+                    <div class="card-body">
+                        <i class="bi bi-inbox text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                        <h4 class="fw-bold mt-3 text-white">Приглашений пока нет</h4>
+                        <p class="text-muted small">У вас пока нет активных приглашений на индивидуальные или разовые тренировки</p>
+                        <a href="{% url 'users:calendar' %}" class="btn btn-primary btn-sm mt-3 rounded-pill px-4 fw-semibold">
+                            Перейти в календарь
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

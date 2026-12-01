@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Регистрация тренера — {{ invitation.school.name }}{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 620px;">
+    <div class="card border-0 shadow">
+        <div class="card-header bg-primary text-white text-center py-4 border-0">
+            {% if invitation.school.logo %}
+                <div class="mb-2">
+                    <img src="{{ invitation.school.logo.url }}" alt="Логотип школы" style="height: 80px; width: auto; object-fit: contain;">
+                </div>
+            {% endif %}
+            <h4 class="fw-bold mb-0">Приглашение тренера</h4>
+        </div>
+        <div class="card-body p-4">
+            <div class="alert alert-info py-2 small mb-4">
+                Вы регистрируетесь в качестве тренера спортивной школы
+            </div>
+
+            {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'danger' }} py-2 small">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="post">
+                {% csrf_token %}
+                <h6 class="fw-bold text-secondary mb-3">Личные данные тренера:</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Фамилия:</label>
+                        <input type="text" name="last_name" class="form-control" placeholder="Иванов" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Имя:</label>
+                        <input type="text" name="first_name" class="form-control" placeholder="Иван" required>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold text-secondary mb-3 mt-4">Данные для входа в систему:</h6>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Логин:</label>
+                    <input type="text" name="username" class="form-control" required placeholder="ivan_coach">
+                </div>
+
+                <!-- Временно скрытые поля (раскомментировать при необходимости):
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Email:</label>
+                    <input type="email" name="email" class="form-control" placeholder="coach@mail.ru">
+                </div>
+                -->
+
+                <div class="row g-2 mb-4">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Пароль:</label>
+                        <input type="password" name="password" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Повтор пароля:</label>
+                        <input type="password" name="password_confirm" class="form-control" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
+                    Зарегистрироваться и войти
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

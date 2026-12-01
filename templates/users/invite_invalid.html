@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-5 text-center" style="max-width: 500px;">
+    <div class="card p-4 border-0 shadow-sm">
+        <i class="bi bi-link-45deg text-danger" style="font-size: 3rem;"></i>
+        <h4 class="fw-bold mt-2">Ссылка недействительна</h4>
+        <p class="text-muted small">Срок действия ссылки истек или она была отключена методистом школы.</p>
+        <a href="{% url 'users:login' %}" class="btn btn-primary btn-sm mt-2">Войти в систему</a>
+    </div>
+</div>
+{% endblock %}

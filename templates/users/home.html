@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Спортивная платформа</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #0F1115;
+            color: #F3F4F6;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container-box {
+            background: #1A1D26;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            max-width: 600px;
+            width: 90%;
+        }
+        h1 {
+            color: #FFFFFF;
+            margin-bottom: 8px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 26px;
+        }
+        .subtitle {
+            color: #9CA3AF;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .nav-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 20px;
+            justify-content: center;
+        }
+        .nav-card {
+            background: #222634;
+            padding: 20px;
+            border-radius: 16px;
+            text-decoration: none;
+            color: #F3F4F6;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            flex: 1 1 calc(50% - 8px);
+            min-width: 220px;
+        }
+        .nav-card:hover {
+            transform: translateY(-4px);
+            border-color: #0d6efd;
+            background: #282d3e;
+            box-shadow: 0 10px 25px rgba(13, 110, 253, 0.2);
+            color: #FFFFFF;
+        }
+        .nav-card h3 {
+            color: #60A5FA;
+            margin-bottom: 6px;
+            font-size: 17px;
+            font-weight: 600;
+        }
+        .nav-card p {
+            color: #9CA3AF;
+            font-size: 13px;
+            margin: 0;
+        }
+        .user-info {
+            background: rgba(13, 110, 253, 0.1);
+            border: 1px solid rgba(13, 110, 253, 0.2);
+            padding: 16px;
+            border-radius: 14px;
+            margin-bottom: 24px;
+            text-align: center;
+            color: #93c5fd;
+            font-size: 15px;
+        }
+        .logout-btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin-top: 24px;
+            background: rgba(239, 68, 68, 0.12);
+            color: #F87171;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: 12px;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .logout-btn:hover {
+            background: #EF4444;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-box">
+        <h1>🏋️ Спортивная платформа</h1>
+        <p class="subtitle">Система управления тренировками нового поколения</p>
+
+        {% if user.is_authenticated %}
+            <div class="user-info">
+                Привет, <strong class="text-white">{{ user.username }}</strong>!
+                {% if user.is_superuser %}
+                    <span class="badge bg-primary ms-2">Администратор</span>
+                {% elif user.trainer %}
+                    <span class="badge bg-success ms-2">Тренер</span>
+                {% elif user.methodist %}
+                    <span class="badge bg-warning text-dark ms-2">Методист</span>
+                {% endif %}
+            </div>
+
+            <div class="nav-grid">
+                {% if not user.is_superuser %}
+                <a href="{% url 'users:profile' %}" class="nav-card">
+                    <h3>👤 Профиль</h3>
+                    <p>Личная информация</p>
+                </a>
+
+                <a href="{% url 'users:calendar' %}" class="nav-card">
+                    <h3>📅 Календарь</h3>
+                    <p>Расписание занятий</p>
+                </a>
+
+                <a href="{% url 'users:notifications' %}" class="nav-card">
+                    <h3>🔔 Уведомления</h3>
+                    <p>Важные события</p>
+                </a>
+
+                {% if user.trainer %}
+                <a href="{% url 'users:create_invitation' %}" class="nav-card">
+                    <h3>➕ Создать</h3>
+                    <p>Назначить тренировку</p>
+                </a>
+                {% endif %}
+
+                {% if user.sportsman %}
+                <a href="{% url 'users:my_invitations' %}" class="nav-card">
+                    <h3>✉️ Приглашения</h3>
+                    <p>Ответы на занятия</p>
+                </a>
+                {% endif %}
+
+                {% endif %}
+
+                {% if user.is_superuser %}
+                <a href="{% url 'admin:index' %}" class="nav-card">
+                    <h3>⚙️ Админка</h3>
+                    <p>Управление системой</p>
+                </a>
+                {% endif %}
+            </div>
+
+            <form method="post" action="{% url 'users:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="logout-btn">Выйти из аккаунта</button>
+            </form>
+
+        {% else %}
+            <div class="nav-grid">
+                <a href="{% url 'users:login' %}" class="nav-card">
+                    <h3>🔐 Войти</h3>
+                    <p>Авторизация в системе</p>
+                </a>
+
+                <a href="{% url 'users:register' %}" class="nav-card">
+                    <h3>📝 Регистрация</h3>
+                    <p>Создать новый аккаунт</p>
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

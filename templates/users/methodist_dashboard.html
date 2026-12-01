@@ -1,0 +1,507 @@
+{% extends "base.html" %}
+
+{% block title %}Конструктор расписания — {{ school.name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    :root {
+        --card-bg: #1A1D26;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text-main: #F3F4F6;
+        --text-muted: #9CA3AF;
+    }
+
+    .card {
+        background-color: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        color: var(--text-main);
+        border-radius: 18px;
+    }
+
+    .form-control, .form-select {
+        background-color: #222634 !important;
+        border-color: rgba(255, 255, 255, 0.1) !important;
+        color: #FFFFFF !important;
+        border-radius: 10px;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #3B82F6 !important;
+        box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.25);
+    }
+
+    .modal-content {
+        background-color: var(--card-bg);
+        color: var(--text-main);
+        border: 1px solid var(--card-border);
+        border-radius: 20px;
+    }
+    .modal-header, .modal-footer {
+        border-color: var(--card-border) !important;
+        background-color: #222634 !important;
+    }
+
+    .trainer-check-list {
+        max-height: 170px;
+        overflow-y: auto;
+        background-color: #222634;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        padding: 8px 12px;
+    }
+    .trainer-check-list .form-check-input:checked {
+        background-color: #3B82F6;
+        border-color: #3B82F6;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3 py-md-4">
+    <!-- Шапка школы: только название и кнопка общей сводки расписания -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 pb-3 border-bottom border-secondary gap-2">
+        <div>
+            <h2 class="fw-bold mb-1 fs-3 fs-md-2 text-white">Конструктор расписания: {{ school.name }}</h2>
+            <p class="text-muted small mb-0">Настройка видов занятий, арен и недельного расписания учебных групп</p>
+        </div>
+        <div class="d-flex w-100 w-md-auto">
+            <a href="{% url 'users:methodist_export_schedule_excel' %}?week={{ week_param }}" class="btn btn-outline-success btn-sm w-100 w-md-auto rounded-pill px-4">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Общая сводка расписания
+            </a>
+        </div>
+    </div>
+
+    <!-- БЛОК 1: Виды тренировок и Арены (как кабинеты в МЭШ) -->
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark py-3 px-4 border-bottom border-secondary">
+                    <h5 class="fw-bold mb-0 text-white fs-6">
+                        <i class="bi bi-tags me-2 text-primary"></i>Виды тренировок в школе
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        {% for tt in training_types %}
+                            <div class="d-inline-flex align-items-center bg-dark border border-secondary rounded-pill px-3 py-1 text-white small">
+                                <span>{{ tt.name }}</span>
+                                <form method="post" class="d-inline ms-2" onsubmit="return confirm('Удалить вид тренировки «{{ tt.name }}»?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="delete_training_type" value="1">
+                                    <input type="hidden" name="type_id" value="{{ tt.id }}">
+                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0 border-0" title="Удалить вид тренировки">
+                                        <i class="bi bi-x-circle-fill"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        {% empty %}
+                            <span class="text-muted small">Виды тренировок еще не добавлены</span>
+                        {% endfor %}
+                    </div>
+                    <form method="post" class="row g-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="create_training_type" value="1">
+                        <div class="col-12 col-sm-8">
+                            <input type="text" name="type_name" class="form-control form-control-sm" placeholder="Например: ОФП, Лед, Растяжка..." required>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold rounded-pill">
+                                <i class="bi bi-plus-lg me-1"></i>Добавить
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark py-3 px-4 border-bottom border-secondary">
+                    <h5 class="fw-bold mb-0 text-white fs-6">
+                        <i class="bi bi-geo-alt me-2 text-warning"></i>Арены / залы проведения
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        {% for ar in arenas %}
+                            <div class="d-inline-flex align-items-center bg-dark border border-secondary rounded-pill px-3 py-1 text-white small">
+                                <span>{{ ar.name }}</span>
+                                <form method="post" class="d-inline ms-2" onsubmit="return confirm('Удалить арену «{{ ar.name }}»?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="delete_arena" value="1">
+                                    <input type="hidden" name="arena_id" value="{{ ar.id }}">
+                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0 border-0" title="Удалить арену">
+                                        <i class="bi bi-x-circle-fill"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        {% empty %}
+                            <span class="text-muted small">Арены еще не добавлены</span>
+                        {% endfor %}
+                    </div>
+                    <form method="post" class="row g-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="create_arena" value="1">
+                        <div class="col-12 col-sm-8">
+                            <input type="text" name="arena_name" class="form-control form-control-sm" placeholder="Например: Ледовая арена №1, Зал ОФП..." required>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-semibold rounded-pill text-dark">
+                                <i class="bi bi-plus-lg me-1"></i>Добавить
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- БЛОК 2: Конструктор расписания на неделю -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark py-3 px-4 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+            <h5 class="fw-bold mb-0 text-white fs-6">
+                <i class="bi bi-calendar-week me-2 text-primary"></i>Конструктор расписания на неделю ({{ week_start|date:"d.m.Y" }} — {{ week_end|date:"d.m.Y" }})
+            </h5>
+            <div class="d-flex align-items-center gap-2">
+                <a href="?{% if selected_group %}group_id={{ selected_group.id }}&{% endif %}week={{ prev_week_param }}" class="btn btn-outline-secondary btn-sm rounded-pill px-2">
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+                <span class="small text-white fw-semibold">{{ week_start|date:"d.m" }} — {{ week_end|date:"d.m.Y" }}</span>
+                <a href="?{% if selected_group %}group_id={{ selected_group.id }}&{% endif %}week={{ next_week_param }}" class="btn btn-outline-secondary btn-sm rounded-pill px-2">
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <form method="get" class="row g-2 align-items-end mb-4">
+                <input type="hidden" name="week" value="{{ week_param }}">
+                <div class="col-12 col-md-8">
+                    <label class="form-label fw-bold small mb-1 text-muted">Выберите учебную группу:</label>
+                    <select name="group_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">-- Выберите группу --</option>
+                        {% for g in groups %}
+                            <option value="{{ g.id }}" {% if selected_group and selected_group.id == g.id %}selected{% endif %}>
+                                {{ g.title }} (Спортсменов: {{ g.sportsmen.count }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+
+            {% if selected_group %}
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-2">
+                <h4 class="fw-bold mb-0 fs-5 text-white">Группа: <span class="text-primary">{{ selected_group.title }}</span></h4>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'users:methodist_export_schedule_excel' %}?group_id={{ selected_group.id }}&week={{ week_param }}" class="btn btn-outline-success btn-sm rounded-pill px-3">
+                        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Сводка группы
+                    </a>
+                    <a href="{% url 'users:methodist_people' %}?group_id={{ selected_group.id }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                        <i class="bi bi-people me-1"></i>Состав группы ({{ selected_group.sportsmen.count }})
+                    </a>
+                    <form method="post" action="{% url 'users:methodist_clear_group_schedule' selected_group.id %}"
+                          onsubmit="return confirm('Очистить расписание группы «{{ selected_group.title }}» за выбранную неделю {{ week_start|date:'d.m.Y' }} — {{ week_end|date:'d.m.Y' }}?');"
+                          class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="week" value="{{ week_param }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                            <i class="bi bi-trash3 me-1"></i>Очистить расписание группы
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                {% for day_idx, day_name in weekday_names %}
+                <div class="col-12 col-md-6">
+                    <div class="card border h-100 shadow-sm">
+                        <div class="card-header bg-dark py-2 d-flex justify-content-between align-items-center border-bottom border-secondary">
+                            <strong class="text-white small fw-bold">{{ day_name }}</strong>
+                            <button type="button" class="btn btn-sm btn-primary py-0 px-2 rounded-pill" style="font-size: 0.78rem;"
+                                    onclick="openDayEditor('{{ day_idx }}', '{{ day_name }}')">
+                                <i class="bi bi-gear-fill me-1"></i>Управление днем
+                            </button>
+                        </div>
+                        <div class="card-body p-2" id="day-list-{{ day_idx }}">
+                            {% for slot in schedule_slots %}
+                                {% if slot.weekday == day_idx %}
+                                <div class="p-2 mb-2 bg-dark border border-secondary rounded-3 d-flex justify-content-between align-items-center schedule-slot-item"
+                                     id="slot-{{ slot.id }}"
+                                     data-slot-id="{{ slot.id }}"
+                                     data-time="{{ slot.start_time|time:'H:i' }} — {{ slot.finish_time|time:'H:i' }}"
+                                     data-type="{{ slot.training_type.name }}"
+                                     data-arena="{{ slot.arena.name|default:'' }}"
+                                     data-trainer="{{ slot.trainers_display|default:slot.trainer.user.get_full_name|default:slot.trainer.user.username }}"
+                                     data-delete-url="{% url 'users:methodist_delete_schedule_slot' slot.id %}">
+                                    <div class="pe-2">
+                                        <div class="fw-semibold small text-white">{{ slot.training_type.name }}</div>
+                                        <div class="small text-muted mt-1" style="font-size: 0.8rem;">
+                                            <i class="bi bi-clock me-1"></i>{{ slot.start_time|time:"H:i" }} — {{ slot.finish_time|time:"H:i" }}
+                                        </div>
+                                        {% if slot.arena %}
+                                        <div class="small text-warning mt-1" style="font-size: 0.8rem;">
+                                            <i class="bi bi-geo-alt me-1"></i>{{ slot.arena.name }}
+                                        </div>
+                                        {% endif %}
+                                        <div class="small text-muted mt-1" style="font-size: 0.8rem;">
+                                            <i class="bi bi-people me-1"></i>{{ slot.trainers_display|default:slot.trainer.user.get_full_name|default:slot.trainer.user.username }}
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-danger btn-sm border-0 btn-delete-slot flex-shrink-0" data-slot-id="{{ slot.id }}" title="Удалить">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">Выберите группу выше для настройки расписания.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно: Управление днем расписания -->
+{% if selected_group %}
+<div class="modal fade" id="dayEditorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header py-2 py-md-3">
+                <div>
+                    <h5 class="modal-title fw-bold fs-6 text-white" id="dayEditorTitle">Управление тренировками</h5>
+                    <div class="text-muted" style="font-size: 0.8rem;">{{ selected_group.title }} · Неделя {{ week_start|date:"d.m" }} — {{ week_end|date:"d.m.Y" }}</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+
+            <div class="modal-body p-3 p-md-4">
+                <h6 class="fw-bold mb-2 small text-muted">Тренировки на этот день:</h6>
+                <div id="modalExistingSlots" class="mb-3"></div>
+
+                <hr class="border-secondary">
+
+                <h6 class="fw-bold mb-3 text-primary small"><i class="bi bi-plus-circle me-1"></i>Добавить тренировку в этот день (на выбранную неделю)</h6>
+                <form id="ajaxAddSlotForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="group_id" value="{{ selected_group.id }}">
+                    <input type="hidden" name="weekday" id="modalWeekdayInput" value="0">
+                    <input type="hidden" name="week_start" value="{{ week_param }}">
+                    <input type="hidden" name="ajax" value="1">
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold mb-1 text-muted">Начало:</label>
+                            <input type="time" name="start_time" id="inputStartTime" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold mb-1 text-muted">Конец:</label>
+                            <input type="time" name="finish_time" id="inputFinishTime" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <label class="form-label small fw-bold mb-1 text-muted">Вид:</label>
+                            <select name="training_type_id" id="inputTrainingType" class="form-select form-select-sm" required>
+                                <option value="" selected disabled>-- Выберите --</option>
+                                {% for tt in training_types %}
+                                    <option value="{{ tt.id }}">{{ tt.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <label class="form-label small fw-bold mb-1 text-muted">Арена:</label>
+                            <select name="arena_id" id="inputArena" class="form-select form-select-sm">
+                                <option value="" selected>-- Не указана --</option>
+                                {% for ar in arenas %}
+                                    <option value="{{ ar.id }}">{{ ar.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <label class="form-label small fw-bold mb-1 text-muted">Тренеры (можно выбрать нескольких):</label>
+                            <div class="trainer-check-list d-flex flex-column gap-1" id="trainerCheckboxes">
+                                {% for tr in trainers %}
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input trainer-checkbox" type="checkbox" name="trainer_ids" value="{{ tr.id }}" id="trainerCheck{{ tr.id }}">
+                                    <label class="form-check-label small text-white w-100" for="trainerCheck{{ tr.id }}">
+                                        {{ tr.user.get_full_name|default:tr.user.username }}
+                                    </label>
+                                </div>
+                                {% empty %}
+                                <div class="text-muted small">В школе нет тренеров</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-success btn-sm fw-bold px-4 rounded-pill w-100 w-md-auto">
+                            <i class="bi bi-check-lg me-1"></i>Добавить занятие
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer p-2 p-md-3">
+                <button type="button" class="btn btn-secondary btn-sm rounded-pill px-3 w-100 w-md-auto" data-bs-dismiss="modal">
+                    Готово (закрыть)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+let currentDayIdx = 0;
+
+function openDayEditor(dayIdx, dayName) {
+    currentDayIdx = dayIdx;
+    document.getElementById('modalWeekdayInput').value = dayIdx;
+    document.getElementById('dayEditorTitle').innerText = 'Управление тренировками: ' + dayName;
+    document.getElementById('inputStartTime').value = '';
+    document.getElementById('inputFinishTime').value = '';
+    document.getElementById('inputTrainingType').selectedIndex = 0;
+    document.getElementById('inputArena').selectedIndex = 0;
+    document.querySelectorAll('.trainer-checkbox').forEach(cb => {
+        cb.checked = false;
+    });
+    renderModalSlots();
+    const modal = new bootstrap.Modal(document.getElementById('dayEditorModal'));
+    modal.show();
+}
+
+function renderModalSlots() {
+    const container = document.getElementById('modalExistingSlots');
+    const dayList = document.getElementById('day-list-' + currentDayIdx);
+    container.innerHTML = '';
+    const slotItems = dayList.querySelectorAll('.schedule-slot-item');
+    if (slotItems.length === 0) {
+        container.innerHTML = '<div class="text-muted small fst-italic p-3 bg-dark rounded-3 border border-secondary text-center">На этот день пока нет назначенных занятий.</div>';
+        return;
+    }
+    slotItems.forEach(slotEl => {
+        const id = slotEl.dataset.slotId;
+        const time = slotEl.dataset.time;
+        const type = slotEl.dataset.type;
+        const arena = slotEl.dataset.arena;
+        const trainer = slotEl.dataset.trainer;
+        const deleteUrl = slotEl.dataset.deleteUrl;
+
+        const row = document.createElement('div');
+        row.className = 'p-2 mb-2 bg-dark border border-secondary rounded-3 d-flex justify-content-between align-items-center';
+        row.innerHTML = `
+            <div class="pe-2">
+                <div class="fw-semibold small text-white">${type}</div>
+                <div class="small text-muted mt-1" style="font-size: 0.8rem;">
+                    <i class="bi bi-clock me-1"></i>${time}
+                </div>
+                ${arena ? `<div class="small text-warning mt-1" style="font-size: 0.8rem;"><i class="bi bi-geo-alt me-1"></i>${arena}</div>` : ''}
+                <div class="small text-muted mt-1" style="font-size: 0.8rem;">
+                    <i class="bi bi-people me-1"></i>${trainer}
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill flex-shrink-0 px-3" onclick="deleteScheduleSlot('${id}', '${deleteUrl}')" title="Удалить">
+                <i class="bi bi-trash me-1"></i>Удалить
+            </button>
+        `;
+        container.appendChild(row);
+    });
+}
+
+function deleteScheduleSlot(slotId, deleteUrl) {
+    if (!confirm('Удалить эту тренировку из расписания?')) return;
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', csrfToken);
+    formData.append('ajax', '1');
+
+    fetch(deleteUrl, {
+        method: 'POST',
+        body: formData,
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(async res => {
+        const data = await res.json();
+        if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'Ошибка');
+        return data;
+    })
+    .then(() => {
+        const el = document.getElementById('slot-' + slotId);
+        if (el) el.remove();
+        renderModalSlots();
+    })
+    .catch(err => alert('Не удалось удалить: ' + err.message));
+}
+
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('.btn-delete-slot');
+    if (!btn) return;
+    const slotEl = btn.closest('.schedule-slot-item');
+    if (slotEl) deleteScheduleSlot(slotEl.dataset.slotId, slotEl.dataset.deleteUrl);
+});
+
+const addSlotForm = document.getElementById('ajaxAddSlotForm');
+if (addSlotForm) {
+    addSlotForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const checkedTrainers = this.querySelectorAll('.trainer-checkbox:checked');
+        if (checkedTrainers.length === 0) {
+            alert('Выберите хотя бы одного тренера');
+            return;
+        }
+        const form = this;
+        const formData = new FormData(form);
+
+        fetch("{% url 'users:methodist_add_schedule_slot' %}", {
+            method: 'POST',
+            body: formData,
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        })
+        .then(async response => {
+            const data = await response.json();
+            if (!response.ok || data.status !== 'ok') throw new Error(data.message || 'Ошибка');
+            return data;
+        })
+        .then(data => {
+            const slot = data.slot;
+            const newElem = document.createElement('div');
+            newElem.className = 'p-2 mb-2 bg-dark border border-secondary rounded-3 d-flex justify-content-between align-items-center schedule-slot-item';
+            newElem.id = 'slot-' + slot.id;
+            newElem.dataset.slotId = slot.id;
+            newElem.dataset.time = slot.time;
+            newElem.dataset.type = slot.type;
+            newElem.dataset.arena = slot.arena || '';
+            newElem.dataset.trainer = slot.trainer;
+            newElem.dataset.deleteUrl = slot.delete_url;
+
+            newElem.innerHTML = `
+                <div class="pe-2">
+                    <div class="fw-semibold small text-white">${slot.type}</div>
+                    <div class="small text-muted mt-1" style="font-size: 0.8rem;">
+                        <i class="bi bi-clock me-1"></i>${slot.time}
+                    </div>
+                    ${slot.arena ? `<div class="small text-warning mt-1" style="font-size: 0.8rem;"><i class="bi bi-geo-alt me-1"></i>${slot.arena}</div>` : ''}
+                    <div class="small text-muted mt-1" style="font-size: 0.8rem;">
+                        <i class="bi bi-people me-1"></i>${slot.trainer}
+                    </div>
+                </div>
+                <button type="button" class="btn btn-outline-danger btn-sm border-0 btn-delete-slot flex-shrink-0" data-slot-id="${slot.id}" title="Удалить">
+                    <i class="bi bi-trash"></i>
+                </button>
+            `;
+
+            document.getElementById('day-list-' + slot.weekday).appendChild(newElem);
+            renderModalSlots();
+            document.getElementById('inputStartTime').value = '';
+            document.getElementById('inputFinishTime').value = '';
+            document.querySelectorAll('.trainer-checkbox').forEach(cb => {
+                cb.checked = false;
+            });
+            document.getElementById('inputStartTime').focus();
+        })
+        .catch(err => alert('Не удалось добавить занятие: ' + err.message));
+    });
+}
+</script>
+{% endblock %}

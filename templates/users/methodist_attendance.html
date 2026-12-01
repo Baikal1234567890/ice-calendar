@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}Журнал посещаемости — {{ school.name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    :root {
+        --card-bg: #1A1D26;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text-main: #F3F4F6;
+        --text-muted: #9CA3AF;
+    }
+
+    .card {
+        background-color: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        color: var(--text-main);
+        border-radius: 18px;
+    }
+
+    .form-control, .form-select {
+        background-color: #222634 !important;
+        border-color: rgba(255, 255, 255, 0.1) !important;
+        color: #FFFFFF !important;
+        border-radius: 10px;
+    }
+
+    .section-nav {
+        background-color: #141720;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        padding: 6px;
+    }
+
+    .attendance-table {
+        --bs-table-bg: #1A1D26;
+        --bs-table-striped-bg: #1E222D;
+        --bs-table-hover-bg: #242936;
+        --bs-table-color: #F3F4F6;
+        --bs-table-border-color: rgba(255, 255, 255, 0.08);
+        color: #F3F4F6 !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+        font-size: 0.85rem;
+    }
+    .attendance-table thead th {
+        background-color: #222634 !important;
+        color: #D1D5DB !important;
+        font-weight: 600;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+        white-space: nowrap;
+        text-align: center;
+        vertical-align: middle;
+    }
+    .attendance-table tbody td {
+        background-color: #1A1D26 !important;
+        color: #F3F4F6 !important;
+    }
+    .attendance-table tbody tr:hover td {
+        background-color: #242936 !important;
+    }
+    .attendance-table thead th.sticky-col,
+    .attendance-table tbody td.sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        text-align: left;
+    }
+    .attendance-table thead th.sticky-col {
+        background-color: #222634 !important;
+        z-index: 3;
+    }
+    .attendance-table tbody td.sticky-col {
+        background-color: #1A1D26 !important;
+    }
+
+    .att-pill {
+        display: inline-block;
+        min-width: 30px;
+        padding: 2px 7px;
+        border-radius: 7px;
+        font-weight: 700;
+        font-size: 0.78rem;
+        text-align: center;
+        border: 1.5px solid transparent;
+    }
+    .att-present {
+        background-color: rgba(16, 185, 129, 0.16) !important;
+        color: #34D399 !important;
+        border-color: #10B981 !important;
+    }
+    .att-absent {
+        background-color: rgba(239, 68, 68, 0.16) !important;
+        color: #F87171 !important;
+        border-color: #EF4444 !important;
+    }
+    .att-excused {
+        background-color: rgba(245, 158, 11, 0.16) !important;
+        color: #FBBF24 !important;
+        border-color: #F59E0B !important;
+    }
+    .att-empty {
+        color: #6B7280 !important;
+        background-color: transparent !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3 py-md-4">
+    <!-- Отдельный раздел навигации методиста -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 pb-3 border-bottom border-secondary gap-2">
+        <div>
+            <h2 class="fw-bold mb-1 fs-3 fs-md-2 text-white">Раздел посещаемости</h2>
+            <p class="text-muted small mb-0">{{ school.name }} · Журнал и сводка по группам за неделю, месяц и год</p>
+        </div>
+        <div class="section-nav d-flex flex-wrap gap-1">
+            <a href="{% url 'users:methodist_dashboard' %}" class="btn btn-sm btn-dark text-muted rounded-pill px-3">
+                <i class="bi bi-calendar-week me-1"></i>Расписание
+            </a>
+            <a href="{% url 'users:methodist_people' %}" class="btn btn-sm btn-dark text-muted rounded-pill px-3">
+                <i class="bi bi-people me-1"></i>Люди и группы
+            </a>
+            <a href="{% url 'users:methodist_attendance_report' %}{% if selected_group %}?group_id={{ selected_group.id }}{% endif %}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                <i class="bi bi-clipboard-data me-1"></i>Посещаемость
+            </a>
+        </div>
+    </div>
+
+    <!-- Фильтры: группа + разрез периода + экспорт сводки -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-3 p-md-4">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-bold small mb-1 text-muted">Учебная группа:</label>
+                    <select name="group_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        {% for g in groups %}
+                            <option value="{{ g.id }}" {% if selected_group and selected_group.id == g.id %}selected{% endif %}>
+                                {{ g.title }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-bold small mb-1 text-muted">Период сводки:</label>
+                    <div class="btn-group w-100" role="group">
+                        <a href="?{% if selected_group %}group_id={{ selected_group.id }}&{% endif %}period=week&date={{ date_param }}"
+                           class="btn btn-sm {% if period == 'week' %}btn-primary{% else %}btn-outline-secondary text-white{% endif %}">
+                            Неделя
+                        </a>
+                        <a href="?{% if selected_group %}group_id={{ selected_group.id }}&{% endif %}period=month&date={{ date_param }}"
+                           class="btn btn-sm {% if period == 'month' %}btn-primary{% else %}btn-outline-secondary text-white{% endif %}">
+                            Месяц
+                        </a>
+                        <a href="?{% if selected_group %}group_id={{ selected_group.id }}&{% endif %}period=year&date={{ date_param }}"
+                           class="btn btn-sm {% if period == 'year' %}btn-primary{% else %}btn-outline-secondary text-white{% endif %}">
+                            Год
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-2">
+                    <label class="form-label fw-bold small mb-1 text-muted">Опорная дата:</label>
+                    <input type="date" name="date" value="{{ date_param }}" class="form-control form-control-sm" onchange="this.form.submit()">
+                    <input type="hidden" name="period" value="{{ period }}">
+                </div>
+
+                <div class="col-12 col-md-2">
+                    {% if selected_group %}
+                    <a href="{% url 'users:methodist_export_attendance_excel' %}?group_id={{ selected_group.id }}&period={{ period }}&date={{ date_param }}"
+                       class="btn btn-outline-success btn-sm w-100 rounded-pill">
+                        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Сводка
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if selected_group and report %}
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark py-3 px-4 border-bottom border-secondary d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+            <div>
+                <h5 class="fw-bold mb-0 text-white fs-6">
+                    {{ selected_group.title }} · <span class="text-primary">{{ report.period_title }}</span>
+                </h5>
+                <div class="text-muted small mt-1">
+                    {% if period == 'year' %}
+                        В ячейках месяцев показан процент посещённых тренировок от отмеченных
+                    {% else %}
+                        <span class="att-pill att-present me-1">Б</span> Был
+                        <span class="att-pill att-absent ms-2 me-1">Н</span> Не был
+                        <span class="att-pill att-excused ms-2 me-1">У</span> Уваж. причина
+                    {% endif %}
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="?group_id={{ selected_group.id }}&period={{ period }}&date={{ prev_date }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="bi bi-chevron-left"></i> Назад
+                </a>
+                <a href="?group_id={{ selected_group.id }}&period={{ period }}&date={{ next_date }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    Вперёд <i class="bi bi-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            {% if report.rows %}
+            <div class="table-responsive">
+                <table class="table attendance-table mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th class="sticky-col ps-3 py-3" style="min-width: 210px;">Спортсмен</th>
+                            {% for col in report.columns %}
+                                <th class="py-3 px-2">{{ col.label }}</th>
+                            {% endfor %}
+                            <th class="py-3 px-2 text-success">Был</th>
+                            <th class="py-3 px-2 text-danger">Не был</th>
+                            <th class="py-3 px-2 text-warning">Уваж.</th>
+                            <th class="py-3 pe-3 text-info">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in report.rows %}
+                        <tr>
+                            <td class="sticky-col ps-3 py-2 fw-semibold text-white">
+                                {{ row.full_name }}
+                            </td>
+                            {% for cell in row.cells %}
+                            <td class="text-center py-2 px-1">
+                                {% if cell.code == 'empty' %}
+                                    <span class="att-empty">—</span>
+                                {% else %}
+                                    <span class="att-pill att-{{ cell.code }}">{{ cell.text }}</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                            <td class="text-center fw-bold text-success">{{ row.present }}</td>
+                            <td class="text-center fw-bold text-danger">{{ row.absent }}</td>
+                            <td class="text-center fw-bold text-warning">{{ row.excused }}</td>
+                            <td class="text-center fw-bold pe-3">
+                                {% if row.rate is not None %}
+                                    <span class="badge {% if row.rate >= 80 %}bg-success{% elif row.rate >= 50 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                                        {{ row.rate }}%
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-muted small">В этой группе пока нет активных спортсменов.</div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+
+{% block title %}Расписание на {{ selected_date|date:"d E Y" }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    :root {
+        --card-bg: #1A1D26;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text-main: #F3F4F6;
+        --text-muted: #9CA3AF;
+    }
+
+    .timeline-card {
+        border-radius: 16px;
+        border: 1px solid var(--card-border);
+        background: var(--card-bg);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        position: relative;
+        overflow: hidden;
+        border-left: 5px solid #4B5563;
+    }
+    .timeline-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .card-group-type { border-left-color: #3B82F6; }
+    .card-individual-type { border-left-color: #10B981; }
+    .card-waiting-type {
+        border-left-color: #F59E0B;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.05), #1A1D26);
+    }
+    .card-cancelled-type {
+        border-left-color: #EF4444;
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.05), #1A1D26);
+        opacity: 0.85;
+    }
+    .card-replacement-type {
+        border-left-color: #A855F7;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.05), #1A1D26);
+    }
+
+    .time-badge {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #FFFFFF;
+    }
+    .time-badge-cancelled {
+        text-decoration: line-through;
+        color: #6B7280;
+    }
+
+    .meta-item {
+        font-size: 0.88rem;
+        color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        margin-right: 16px;
+        margin-bottom: 4px;
+    }
+    .meta-item i {
+        margin-right: 6px;
+    }
+
+    .modal-content {
+        background-color: #1A1D26;
+        color: #F3F4F6;
+        border: 1px solid var(--card-border);
+        border-radius: 20px;
+    }
+    .modal-header, .modal-footer {
+        border-color: var(--card-border) !important;
+        background-color: #222634 !important;
+    }
+
+    .att-choice {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 9px;
+        border: 1.5px solid rgba(255, 255, 255, 0.14);
+        background-color: #141720;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .att-choice-present {
+        border-color: rgba(16, 185, 129, 0.65);
+        background-color: rgba(16, 185, 129, 0.12);
+    }
+    .att-choice-absent {
+        border-color: rgba(239, 68, 68, 0.65);
+        background-color: rgba(239, 68, 68, 0.12);
+    }
+    .att-choice-excused {
+        border-color: rgba(245, 158, 11, 0.65);
+        background-color: rgba(245, 158, 11, 0.12);
+    }
+    .att-choice input[type="radio"] {
+        margin: 0;
+        cursor: pointer;
+    }
+    .att-choice label {
+        margin: 0;
+        cursor: pointer;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3 py-md-4" style="max-width: 860px;">
+    <!-- Навигация -->
+    <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 mb-4">
+        <div>
+            <a href="{% url 'users:calendar' %}{% if selected_group %}?group_id={{ selected_group.id }}{% elif request.GET.group_id %}?group_id={{ request.GET.group_id }}{% endif %}" class="btn btn-outline-secondary btn-sm mb-2 rounded-pill px-3">
+                <i class="bi bi-arrow-left me-1"></i>К календарю
+            </a>
+            <h2 class="fw-bold mb-0 fs-4 fs-md-2 text-white">
+                <i class="bi bi-calendar-event me-2 text-primary"></i>{{ selected_date|date:"l, d E Y"|capfirst }}
+            </h2>
+        </div>
+        {% if user.trainer %}
+        <a href="{% url 'users:create_invitation' %}" class="btn btn-primary btn-sm w-100 w-sm-auto rounded-pill px-3 fw-semibold">
+            <i class="bi bi-plus-lg me-1"></i>Создать занятие
+        </a>
+        {% endif %}
+    </div>
+
+    {% if trainings %}
+    <div class="timeline-wrapper d-flex flex-column gap-3">
+        {% for t in trainings %}
+        <div class="card timeline-card {% if t.is_cancelled %}card-cancelled-type{% elif t.is_replacement %}card-replacement-type{% elif t.response_status == 'waiting' %}card-waiting-type{% elif t.is_regular_group or t.type == 'group' %}card-group-type{% else %}card-individual-type{% endif %}">
+            <div class="card-body p-3 p-md-4">
+                <div class="row align-items-start align-items-md-center g-2 g-md-3">
+                    <!-- Колонка времени -->
+                    <div class="col-12 col-md-3 pb-2 pb-md-0 mb-1 mb-md-0 border-end-md border-secondary">
+                        <div class="time-badge {% if t.is_cancelled %}time-badge-cancelled{% endif %}">
+                            {{ t.start_time|time:"H:i" }} — {{ t.finish_time|time:"H:i" }}
+                        </div>
+                        <div class="text-muted small mt-1 d-flex align-items-center" style="font-size: 0.8rem;">
+                            <i class="bi bi-clock me-1 text-primary"></i>Длительность: <span class="text-white ms-1 fw-semibold">{{ t.start_time|timesince:t.finish_time }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Колонка деталей -->
+                    <div class="col-12 col-md-9 ps-md-4">
+                        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start gap-1 mb-2">
+                            <h5 class="fw-bold mb-0 fs-6 fs-md-5 {% if t.is_cancelled %}text-decoration-line-through text-muted{% else %}text-white{% endif %}">
+                                {{ t.training_type.name|default:"Тренировка" }}
+                            </h5>
+
+                            <div class="mt-1 mt-sm-0">
+                                {% if t.is_cancelled %}
+                                    <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #F87171;">
+                                        <i class="bi bi-x-circle me-1"></i>Отменено
+                                    </span>
+                                {% elif t.is_replacement %}
+                                    <span class="badge" style="background: rgba(168, 85, 247, 0.15); color: #D8B4FE;">
+                                        <i class="bi bi-arrow-repeat me-1"></i>Замена тренера
+                                    </span>
+                                {% elif t.response_status == 'waiting' %}
+                                    <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24;">
+                                        <i class="bi bi-hourglass-split me-1"></i>Ожидает ответа
+                                    </span>
+                                {% elif t.is_regular_group or t.type == 'group' %}
+                                    <span class="badge" style="background: rgba(59, 130, 246, 0.15); color: #93C5FD;">
+                                        <i class="bi bi-people me-1"></i>Групповая тренировка
+                                    </span>
+                                {% else %}
+                                    <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34D399;">
+                                        <i class="bi bi-person-check me-1"></i>Индивидуальная
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Метаданные -->
+                        <div class="d-flex flex-wrap my-1">
+                            {% if t.arena %}
+                            <div class="meta-item">
+                                <i class="bi bi-geo-alt text-warning"></i>
+                                <span>Арена: <strong class="text-white">{{ t.arena.name }}</strong></span>
+                            </div>
+                            {% endif %}
+
+                            {% if t.type == 'individual' or t.sportsman %}
+                                <div class="meta-item">
+                                    <i class="bi bi-person text-success"></i>
+                                    <span>Спортсмен: <strong class="text-white">{{ t.sportsman.user.get_full_name|default:t.sportsman.user.username|default:"Не указан" }}</strong></span>
+                                </div>
+                            {% else %}
+                                {% if t.group %}
+                                <div class="meta-item">
+                                    <i class="bi bi-collection text-info"></i>
+                                    <span>Группа: <strong class="text-white">{{ t.group.title }}</strong></span>
+                                </div>
+                                {% endif %}
+                            {% endif %}
+
+                            {% if t.trainers_names %}
+                                <div class="meta-item">
+                                    <i class="bi bi-person-badge text-primary"></i>
+                                    <span>Тренеры: <strong class="text-white">{{ t.trainers_names|join:", " }}</strong></span>
+                                </div>
+                            {% elif t.is_replacement and t.trainer %}
+                                <div class="meta-item">
+                                    <i class="bi bi-person-badge text-primary"></i>
+                                    <span>Тренер: <strong class="text-info">{{ t.trainer.user.get_full_name|default:t.trainer.user.username }}</strong> <span class="badge bg-dark border text-muted ms-1">замена</span></span>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        {% if t.description %}
+                        <p class="mb-0 mt-2 small text-muted bg-dark p-2 rounded border border-secondary">
+                            <i class="bi bi-info-circle me-1"></i>{{ t.description }}
+                        </p>
+                        {% endif %}
+
+                        {% if user.trainer and t.is_regular_group and t.weekly_schedule_id %}
+                            {% if t.trainer == user.trainer or t.original_trainer == user.trainer or user.trainer in t.trainers_list or user.is_superuser %}
+                            <div class="mt-3 pt-2 border-top border-secondary d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-success w-100 w-sm-auto" data-bs-toggle="modal" data-bs-target="#attendanceModal{{ t.weekly_schedule_id }}">
+                                    <i class="bi bi-clipboard-check me-1"></i>Посещаемость
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-light w-100 w-sm-auto" data-bs-toggle="modal" data-bs-target="#overrideModal{{ t.weekly_schedule_id }}">
+                                    <i class="bi bi-sliders me-1"></i>Управление уроком
+                                </button>
+                            </div>
+                            {% endif %}
+                        {% endif %}
+
+                        {% if user.sportsman and t.response_status == 'waiting' and t.response_id and not t.is_cancelled %}
+                        <div class="mt-3 pt-2 border-top border-secondary d-flex flex-column flex-sm-row gap-2">
+                            <form method="post" action="{% url 'users:accept_schedule' t.response_id %}" class="flex-fill">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-success w-100 fw-semibold">
+                                    <i class="bi bi-check-lg me-1"></i>Принять тренировку
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'users:decline_schedule' t.response_id %}" class="flex-fill">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                    <i class="bi bi-x-lg me-1"></i>Отклонить
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="bi bi-cup-hot text-muted" style="font-size: 3rem;"></i>
+            <h5 class="fw-semibold mt-3 text-white">На этот день тренировок нет</h5>
+            <p class="text-muted small">Отдыхайте и восстанавливайте силы!</p>
+            <a href="{% url 'users:calendar' %}{% if request.GET.group_id %}?group_id={{ request.GET.group_id }}{% endif %}" class="btn btn-outline-primary btn-sm mt-2 rounded-pill px-3">
+                Выбрать другой день
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Модальные окна посещаемости и управления расписанием -->
+{% if user.trainer %}
+    {% for t in trainings %}
+        {% if t.is_regular_group and t.weekly_schedule_id %}
+        <!-- Модалка посещаемости -->
+        <div class="modal fade" id="attendanceModal{{ t.weekly_schedule_id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title fw-bold fs-6 text-white">
+                                <i class="bi bi-clipboard-check me-2 text-success"></i>Посещаемость: {{ t.training_type.name|default:"Тренировка" }}
+                            </h5>
+                            <div class="text-muted small">{{ t.group.title }} · {{ selected_date|date:"d.m.Y" }} · {{ t.start_time|time:"H:i" }}—{{ t.finish_time|time:"H:i" }}</div>
+                        </div>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+                    <form method="post" action="{% url 'users:save_lesson_attendance' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="weekly_schedule_id" value="{{ t.weekly_schedule_id }}">
+                        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+                        <div class="modal-body p-3 p-md-4">
+                            {% if t.attendance_roster %}
+                            <div class="d-flex flex-column gap-2">
+                                {% for row in t.attendance_roster %}
+                                <div class="p-2 px-3 bg-dark border border-secondary rounded-3 d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold text-white small">
+                                            {{ row.sportsman.user.get_full_name|default:row.sportsman.user.username }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">@{{ row.sportsman.user.username }}</div>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <div class="att-choice att-choice-present">
+                                            <input class="form-check-input" type="radio" name="status_{{ row.sportsman.id }}" id="att_{{ t.weekly_schedule_id }}_{{ row.sportsman.id }}_present" value="present" {% if row.status == 'present' %}checked{% endif %}>
+                                            <label class="small text-success fw-semibold" for="att_{{ t.weekly_schedule_id }}_{{ row.sportsman.id }}_present">Был</label>
+                                        </div>
+                                        <div class="att-choice att-choice-absent">
+                                            <input class="form-check-input" type="radio" name="status_{{ row.sportsman.id }}" id="att_{{ t.weekly_schedule_id }}_{{ row.sportsman.id }}_absent" value="absent" {% if row.status == 'absent' %}checked{% endif %}>
+                                            <label class="small text-danger fw-semibold" for="att_{{ t.weekly_schedule_id }}_{{ row.sportsman.id }}_absent">Не был</label>
+                                        </div>
+                                        <div class="att-choice att-choice-excused">
+                                            <input class="form-check-input" type="radio" name="status_{{ row.sportsman.id }}" id="att_{{ t.weekly_schedule_id }}_{{ row.sportsman.id }}_excused" value="excused" {% if row.status == 'excused' %}checked{% endif %}>
+                                            <label class="small text-warning fw-semibold" for="att_{{ t.weekly_schedule_id }}_{{ row.sportsman.id }}_excused">Уваж. причина</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="text-muted small text-center py-3">В группе нет активных спортсменов.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="modal-footer p-2 p-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                            {% if t.attendance_roster %}
+                            <button type="submit" class="btn btn-success btn-sm fw-bold px-3">Сохранить посещаемость</button>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модалка управления уроком -->
+        <div class="modal fade" id="overrideModal{{ t.weekly_schedule_id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold fs-6 text-white">
+                            <i class="bi bi-calendar-event me-2 text-primary"></i>Управление уроком
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+                    <form method="post" action="{% url 'users:create_schedule_override' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="weekly_schedule_id" value="{{ t.weekly_schedule_id }}">
+                        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+                        <div class="modal-body p-3 p-md-4">
+                            <p class="small text-muted mb-3">
+                                Группа: <strong class="text-white">{{ t.group.title }}</strong> |
+                                Время: <strong class="text-white">{{ t.start_time|time:"H:i" }} — {{ t.finish_time|time:"H:i" }}</strong>
+                            </p>
+
+                            {% if t.is_replacement and t.trainer == user.trainer and t.original_trainer != user.trainer %}
+                                <input type="hidden" name="action" value="reset">
+                                <div class="alert alert-warning mb-0 small">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                    Вы назначены на замену этого занятия. Если вы не можете провести его, нажмите «Отказаться».
+                                </div>
+                            {% else %}
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold small text-muted">Выберите действие:</label>
+                                    <select name="action" class="form-select form-select-sm bg-dark text-white border-secondary action-select" onchange="toggleReplacementSelect(this)">
+                                        {% if t.is_replacement or t.is_cancelled %}
+                                        <option value="reset" class="text-success fw-bold">↺ Вернуть себе в штатный график</option>
+                                        {% endif %}
+                                        <option value="replacement" {% if t.is_replacement %}selected{% endif %}>Назначить замену тренера</option>
+                                        <option value="cancelled" {% if t.is_cancelled %}selected{% endif %}>Отменить занятие полностью</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3 replacement-trainer-box {% if t.is_cancelled %}d-none{% endif %}">
+                                    <label class="form-label fw-bold small text-muted">Выберите тренера на замену:</label>
+                                    {% if all_trainers %}
+                                    <select name="replacement_trainer" class="form-select form-select-sm bg-dark text-white border-secondary">
+                                        {% for tr in all_trainers %}
+                                            <option value="{{ tr.id }}" {% if t.is_replacement and t.trainer.id == tr.id %}selected{% endif %}>
+                                                {{ tr.user.get_full_name|default:tr.user.username }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                    {% else %}
+                                    <div class="alert alert-warning small py-2 mb-0">В системе нет других тренеров.</div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="modal-footer p-2 p-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                            {% if t.is_replacement and t.trainer == user.trainer and t.original_trainer != user.trainer %}
+                                <button type="submit" class="btn btn-danger btn-sm fw-bold">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Отказаться от замены
+                                </button>
+                            {% else %}
+                                <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">Сохранить</button>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+
+<script>
+function toggleReplacementSelect(selectElem) {
+    const modalContent = selectElem.closest('.modal-content');
+    const box = modalContent.querySelector('.replacement-trainer-box');
+    if (box) {
+        if (selectElem.value === 'replacement') {
+            box.classList.remove('d-none');
+        } else {
+            box.classList.add('d-none');
+        }
+    }
+}
+</script>
+{% endif %}
+{% endblock %}

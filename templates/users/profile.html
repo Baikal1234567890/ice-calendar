@@ -1,0 +1,311 @@
+{% extends 'base.html' %}
+
+{% block title %}Профиль — Спортивная школа{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Боковая панель профиля (Сайдбар) -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+            <div class="card-body text-center p-4 p-md-5">
+                <!-- Логотип школы или аватар пользователя -->
+                {% if user_type == 'trainer' and trainer and trainer.avatar %}
+                    <img src="{{ trainer.avatar.url }}" class="profile-avatar-large mx-auto mb-3 shadow-sm" alt="Аватар">
+                {% elif user_type == 'sportsman' and sportsman and sportsman.avatar %}
+                    <img src="{{ sportsman.avatar.url }}" class="profile-avatar-large mx-auto mb-3 shadow-sm" alt="Аватар">
+                {% else %}
+                    <div class="profile-avatar-large mx-auto mb-3 shadow-sm">
+                        {{ user.username|first|upper }}
+                    </div>
+                {% endif %}
+
+                <h4 class="fw-bold mb-1 text-white">{{ user.get_full_name|default:user.username }}</h4>
+                <p class="text-muted small mb-3">@{{ user.username }}</p>
+
+                <!-- Бейдж роли -->
+                <div>
+                    {% if user_type == 'trainer' %}
+                        <span class="badge px-3 py-2 rounded-pill fw-semibold" style="background: rgba(16, 185, 129, 0.15); color: #34D399;">Тренер</span>
+                    {% elif user_type == 'methodist' %}
+                        <span class="badge px-3 py-2 rounded-pill fw-semibold" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24;">Методист</span>
+                    {% else %}
+                        <span class="badge px-3 py-2 rounded-pill fw-semibold" style="background: rgba(59, 130, 246, 0.15); color: #93C5FD;">Спортсмен</span>
+                    {% endif %}
+                </div>
+
+                <hr class="my-4 text-secondary opacity-25">
+
+                <div class="text-start small text-muted d-flex flex-column gap-2">
+                    <div><i class="bi bi-envelope me-2 text-primary"></i>{{ user.email|default:"Email не указан" }}</div>
+                    {% if user_type == 'sportsman' and sportsman.phone %}
+                        <div><i class="bi bi-telephone me-2 text-success"></i>{{ sportsman.phone }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Основное содержимое профиля -->
+    <div class="col-lg-8">
+        <!-- Приветственная карточка -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+            <div class="card-body p-4 p-md-4">
+                <div class="row align-items-center">
+                    <div class="col">
+                        {% if user_type == 'trainer' %}
+                            <h3 class="fw-bold mb-1 text-white">Здравствуйте, тренер!</h3>
+                            <p class="text-muted mb-0">Управляйте расписанием и составом ваших учебных групп.</p>
+                        {% elif user_type == 'methodist' %}
+                            <h3 class="fw-bold mb-1 text-white">Панель методиста</h3>
+                            <p class="text-muted mb-0">Общая сводка спортивной школы и управление расписанием.</p>
+                        {% else %}
+                            <h3 class="fw-bold mb-1 text-white">Приветствуем, {{ sportsman.user.first_name|default:user.username }}!</h3>
+                            <p class="text-muted mb-0">Следите за расписанием занятий на сегодня.</p>
+                        {% endif %}
+                    </div>
+                    <div class="col-auto d-none d-sm-block">
+                        {% if user_type == 'trainer' %}
+                            <i class="bi bi-person-badge display-5 text-success opacity-75"></i>
+                        {% elif user_type == 'methodist' %}
+                            <i class="bi bi-mortarboard display-5 text-warning opacity-75"></i>
+                        {% else %}
+                            <i class="bi bi-person-running display-5 text-primary opacity-75"></i>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. Контент для МЕТОДИСТА -->
+        {% if user_type == 'methodist' and methodist %}
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm rounded-4 p-3 text-center" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="text-primary fs-2 mb-1"><i class="bi bi-people-fill"></i></div>
+                    <h3 class="fw-bold mb-0 text-white">{{ school_stats.trainers_count }}</h3>
+                    <span class="text-muted small">Тренеров в школе</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm rounded-4 p-3 text-center" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="text-success fs-2 mb-1"><i class="bi bi-collection-fill"></i></div>
+                    <h3 class="fw-bold mb-0 text-white">{{ school_stats.groups_count }}</h3>
+                    <span class="text-muted small">Учебных групп</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm rounded-4 p-3 text-center" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="text-warning fs-2 mb-1"><i class="bi bi-person-lines-fill"></i></div>
+                    <h3 class="fw-bold mb-0 text-white">{{ school_stats.sportsmen_count }}</h3>
+                    <span class="text-muted small">Спортсменов</span>
+                </div>
+            </div>
+        </div>
+        <div class="card border-0 shadow-sm rounded-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+            <div class="card-body p-4 text-center">
+                <h5 class="fw-bold mb-3 text-white">Управление школой</h5>
+                <a href="{% url 'users:methodist_dashboard' %}" class="btn btn-primary px-4 py-2 rounded-pill fw-semibold">
+                    <i class="bi bi-calendar3 me-2"></i>Перейти в конструктор расписания
+                </a>
+            </div>
+        </div>
+
+        <!-- 2. Контент для ТРЕНЕРА -->
+        {% elif user_type == 'trainer' and trainer %}
+        <div class="row g-4">
+            <!-- Мои ученики -->
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
+                        <h5 class="fw-bold mb-0 text-white"><i class="bi bi-people me-2 text-success"></i>Мои ученики</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        {% if trainer.sportsmen.all %}
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover align-middle mb-0" style="background: transparent;">
+                                <thead class="text-uppercase fs-7 text-muted border-secondary">
+                                    <tr>
+                                        <th class="py-3 ps-3">ФИО</th>
+                                        <th class="py-3">Группа</th>
+                                        <th class="py-3">Разряд</th>
+                                        <th class="py-3 pe-3">Дата рождения</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sportsman in trainer.sportsmen.all %}
+                                    <tr style="border-color: rgba(255,255,255,0.05);">
+                                        <td class="ps-3 fw-semibold text-white">{{ sportsman.user.get_full_name|default:sportsman.user.username }}</td>
+                                        <td>
+                                            {% if sportsman.training_group %}
+                                                <span class="badge" style="background: rgba(59, 130, 246, 0.15); color: #93C5FD;">{{ sportsman.training_group.title }}</span>
+                                            {% else %}
+                                                <span class="text-muted small">Не назначена</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if sportsman.razryad %}
+                                                <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24;">{{ sportsman.razryad }}</span>
+                                            {% else %}
+                                                <span class="text-muted small">—</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="pe-3 text-muted small">
+                                            {{ sportsman.birth_date|default:"Не указана" }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="text-center text-muted py-4">
+                            <i class="bi bi-people fs-1 text-muted opacity-50"></i>
+                            <p class="mt-2 mb-0">У вас пока нет привязанных учеников</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ближайшие тренировки тренера -->
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
+                        <h5 class="fw-bold mb-0 text-white"><i class="bi bi-calendar-event me-2 text-primary"></i>Ближайшие тренировки</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        {% if upcoming_trainings %}
+                            <div class="list-group list-group-flush bg-transparent">
+                                {% for training in upcoming_trainings %}
+                                    <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center bg-transparent border-secondary">
+                                        <div>
+                                            <h6 class="fw-bold mb-1 text-white">{{ training.training_type.name }}</h6>
+                                            <small class="text-muted">
+                                                <i class="bi bi-clock me-1"></i>{{ training.start_time|date:"d.m.Y H:i" }} — {{ training.finish_time|date:"H:i" }}
+                                            </small>
+                                            <div class="small text-muted mt-1">
+                                                {% if training.type == 'group' %}
+                                                    Группа: <strong class="text-white">{{ training.group.title|default:"Без группы" }}</strong>
+                                                {% else %}
+                                                    Спортсмен: <strong class="text-white">{{ training.sportsman.user.get_full_name|default:training.sportsman.user.username }}</strong>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <span class="badge rounded-pill px-3 py-2 {% if training.type == 'group' %}bg-primary bg-opacity-15 text-primary{% else %}bg-success bg-opacity-15 text-success{% endif %}">
+                                            {{ training.get_type_display }}
+                                        </span>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-calendar-x fs-1 text-muted opacity-50"></i>
+                                <p class="mt-2 mb-0">Ближайших тренировок нет</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Контент для СПОРТСМЕНА -->
+        {% else %}
+        <div class="row g-4">
+            <!-- Тренер и Группа спортсмена -->
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm rounded-4 h-100" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="card-body p-4 text-center">
+                        <div class="text-primary fs-3 mb-2"><i class="bi bi-person-badge"></i></div>
+                        <h6 class="text-muted small text-uppercase fw-bold mb-1">Основной тренер</h6>
+                        <h5 class="fw-bold mb-0 text-white">
+                            {% if sportsman and sportsman.main_trainer %}
+                                {{ sportsman.main_trainer.user.get_full_name|default:sportsman.main_trainer.user.username }}
+                            {% else %}
+                                Не назначен
+                            {% endif %}
+                        </h5>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm rounded-4 h-100" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="card-body p-4 text-center">
+                        <div class="text-success fs-3 mb-2"><i class="bi bi-collection"></i></div>
+                        <h6 class="text-muted small text-uppercase fw-bold mb-1">Моя группа</h6>
+                        <h5 class="fw-bold mb-0 text-white">
+                            {% if sportsman and sportsman.training_group %}
+                                {{ sportsman.training_group.title }}
+                            {% else %}
+                                Без группы
+                            {% endif %}
+                        </h5>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Расписание НА СЕГОДНЯ для спортсмена -->
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4" style="background: #1A1D26; border: 1px solid rgba(255, 255, 255, 0.08);">
+                    <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0 text-white"><i class="bi bi-calendar-check me-2 text-success"></i>Тренировки на сегодня</h5>
+                        <a href="{% url 'users:calendar' %}" class="small text-decoration-none">Открыть календарь <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                    <div class="card-body p-4">
+                        {% if today_trainings %}
+                            <div class="list-group list-group-flush bg-transparent">
+                                {% for training in today_trainings %}
+                                    <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center bg-transparent border-secondary">
+                                        <div>
+                                            <h6 class="fw-bold mb-1 text-white">{{ training.training_type.name }}</h6>
+                                            <small class="text-muted">
+                                                <i class="bi bi-clock me-1"></i>
+                                                {% if training.start_time.time %}
+                                                    {{ training.start_time|time:"H:i" }} — {{ training.finish_time|time:"H:i" }}
+                                                {% else %}
+                                                    {{ training.start_time|date:"H:i" }} — {{ training.finish_time|date:"H:i" }}
+                                                {% endif %}
+                                            </small>
+                                            <div class="small text-muted mt-1">
+                                                Тренер: <strong class="text-white">{{ training.trainer.user.get_full_name|default:training.trainer.user.username|default:"Не назначен" }}</strong>
+                                            </div>
+                                        </div>
+                                        <span class="badge bg-primary bg-opacity-15 text-primary rounded-pill px-3 py-2">
+                                            {% if training.is_regular_group %}Групповая{% else %}Индивидуальная{% endif %}
+                                        </span>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-cup-hot fs-1 text-muted opacity-50"></i>
+                                <p class="mt-2 mb-0">На сегодня тренировок нет. Отдыхайте!</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .profile-avatar-large {
+        width: 90px;
+        height: 90px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0d6efd, #6610f2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 2rem;
+        object-fit: cover;
+    }
+    .fs-7 {
+        font-size: 0.75rem;
+    }
+</style>
+{% endblock %}
