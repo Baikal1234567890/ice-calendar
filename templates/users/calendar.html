@@ -328,7 +328,7 @@
                                         {% if user_role == 'sportsman' %}
                                             {% if training.arena_name or training.arena %}
                                                 <p class="small text-muted mb-0">
-                                                    <i class="bi bi-geo-alt me-1 text-warning"></i> Арена: <strong class="text-white">{{ training.arena_name|default:training.arena.name }}</strong>
+                                                    <i class="bi bi-geo-alt me-1 text-warning"></i> Арена: <strong class="text-white">{% if training.arena_name %}{{ training.arena_name }}{% elif training.arena %}{{ training.arena.name }}{% endif %}</strong>
                                                     {% if training.is_custom_arena or training.custom_arena %}
                                                         <span class="badge bg-warning text-dark fw-bold ms-1">!</span>
                                                     {% endif %}
@@ -337,7 +337,7 @@
                                         {% else %}
                                             {% if training.arena_name or training.arena %}
                                                 <p class="small text-muted mb-1">
-                                                    <i class="bi bi-geo-alt me-1 text-warning"></i> Арена: <strong class="text-white">{{ training.arena_name|default:training.arena.name }}</strong>
+                                                    <i class="bi bi-geo-alt me-1 text-warning"></i> Арена: <strong class="text-white">{% if training.arena_name %}{{ training.arena_name }}{% elif training.arena %}{{ training.arena.name }}{% endif %}</strong>
                                                     {% if training.is_custom_arena or training.custom_arena %}
                                                         <span class="badge bg-warning text-dark fw-bold ms-1">!</span>
                                                     {% endif %}

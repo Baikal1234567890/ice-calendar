@@ -8,18 +8,18 @@ SECRET_KEY = 'django-insecure-1qp6543u621k*!i831p2s9f7(^^9pf*=&n6eu5a*=v#3u*52vs
 DEBUG = True
 
 ALLOWED_HOSTS = [
-    'icecalendar.ru',
-    'www.icecalendar.ru',
-    '127.0.0.1',
-    'localhost',
-    '*',
+"icecalendar.ru",
+"www.icecalendar.ru",
+"127.0.0.1",
+"localhost",
+"*",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    'http://icecalendar.ru',
-    'https://icecalendar.ru',
-    'http://www.icecalendar.ru',
-    'https://www.icecalendar.ru',
+"http://icecalendar.ru",
+"https://icecalendar.ru",
+"http://www.icecalendar.ru",
+"https://www.icecalendar.ru",
 ]
 
 REST_FRAMEWORK = {
@@ -122,7 +122,6 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
 
 class ReadableConsoleEmailBackend(EmailBackend):
     def write_message(self, message):

@@ -1756,9 +1756,9 @@ def _build_attendance_report_data(school, group, period, ref_date):
 
     attendances = list(
         TrainingAttendance.objects.filter(
-            weekly_schedule__group=group,
+            Q(weekly_schedule__group=group) | Q(sportsman__in=sportsmen),
             date__range=(period_start, period_end)
-        ).select_related('weekly_schedule__training_type', 'sportsman')
+        ).distinct().select_related('weekly_schedule__training_type', 'sportsman')
     )
 
     att_by_sp_date = {}
@@ -1794,7 +1794,11 @@ def _build_attendance_report_data(school, group, period, ref_date):
             cur += timedelta(days=1)
 
         sorted_dates = sorted(recorded_dates)
-        columns = [{'key': d, 'label': d.strftime('%d.%m')} for d in sorted_dates]
+        wd_short = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+        columns = [
+            {'key': d, 'label': f"{wd_short[d.weekday()]} {d.strftime('%d.%m')}" if period == 'week' else d.strftime('%d.%m')}
+            for d in sorted_dates
+        ]
 
         rows = []
         for sp in sportsmen:
