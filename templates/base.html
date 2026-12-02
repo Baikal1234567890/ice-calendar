@@ -222,7 +222,7 @@
             <a class="navbar-brand d-flex align-items-center" href="{% url 'home' %}">
                 {% if user.is_authenticated %}
                     {% if user.methodist and user.methodist.school.logo %}
-                        <img src="/static/images/app_icon_dark.png" alt="{{ user.methodist.school.name }}" class="school-logo-header">
+                        <img src="{{ user.methodist.school.logo.url }}" alt="{{ user.methodist.school.name }}" class="school-logo-header">
                     {% elif user.trainer and user.trainer.school.logo %}
                         <img src="/static/images/app_icon_dark.png" alt="{{ user.trainer.school.name }}" class="school-logo-header">
                     {% elif user.sportsman and user.sportsman.school.logo %}
