@@ -41,7 +41,7 @@ def web_manifest(request):
 
     app_name = school.name if school else "Спортивная школа"
     short_name = (school.short_name or school.name) if school else "СпортШкола"
-    icon_url = school.logo.url if (school and school.logo) else "/static/images/app_icon.png"
+    icon_url = school.logo.url if (school and school.logo) else "/static/images/app_icon_dark.png"
 
     data = {
         "name": app_name,

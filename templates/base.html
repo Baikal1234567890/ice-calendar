@@ -10,37 +10,37 @@
         <meta name="application-name" content="{{ user.methodist.school.name }}">
         <meta name="apple-mobile-web-app-title" content="{{ user.methodist.school.name }}">
         {% if user.methodist.school.logo %}
-            <link rel="icon" type="image/png" href="{{ user.methodist.school.logo.url }}">
-            <link rel="apple-touch-icon" sizes="180x180" href="{{ user.methodist.school.logo.url }}">
+            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
         {% else %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon.png">
+            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
         {% endif %}
     {% elif user.is_authenticated and user.trainer and user.trainer.school %}
         <meta name="application-name" content="{{ user.trainer.school.name }}">
         <meta name="apple-mobile-web-app-title" content="{{ user.trainer.school.name }}">
         {% if user.trainer.school.logo %}
-            <link rel="icon" type="image/png" href="{{ user.trainer.school.logo.url }}">
-            <link rel="apple-touch-icon" sizes="180x180" href="{{ user.trainer.school.logo.url }}">
+            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
         {% else %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon.png">
+            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
         {% endif %}
     {% elif user.is_authenticated and user.sportsman and user.sportsman.school %}
         <meta name="application-name" content="{{ user.sportsman.school.name }}">
         <meta name="apple-mobile-web-app-title" content="{{ user.sportsman.school.name }}">
         {% if user.sportsman.school.logo %}
-            <link rel="icon" type="image/png" href="{{ user.sportsman.school.logo.url }}">
-            <link rel="apple-touch-icon" sizes="180x180" href="{{ user.sportsman.school.logo.url }}">
+            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
         {% else %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon.png">
+            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
         {% endif %}
     {% else %}
         <meta name="application-name" content="Спортивная школа">
         <meta name="apple-mobile-web-app-title" content="Спортивная школа">
-        <link rel="icon" type="image/png" href="/static/images/app_icon.png">
-        <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon.png">
+        <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+        <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
     {% endif %}
 
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -222,11 +222,11 @@
             <a class="navbar-brand d-flex align-items-center" href="{% url 'home' %}">
                 {% if user.is_authenticated %}
                     {% if user.methodist and user.methodist.school.logo %}
-                        <img src="{{ user.methodist.school.logo.url }}" alt="{{ user.methodist.school.name }}" class="school-logo-header">
+                        <img src="/static/images/app_icon_dark.png" alt="{{ user.methodist.school.name }}" class="school-logo-header">
                     {% elif user.trainer and user.trainer.school.logo %}
-                        <img src="{{ user.trainer.school.logo.url }}" alt="{{ user.trainer.school.name }}" class="school-logo-header">
+                        <img src="/static/images/app_icon_dark.png" alt="{{ user.trainer.school.name }}" class="school-logo-header">
                     {% elif user.sportsman and user.sportsman.school.logo %}
-                        <img src="{{ user.sportsman.school.logo.url }}" alt="{{ user.sportsman.school.name }}" class="school-logo-header">
+                        <img src="/static/images/app_icon_dark.png" alt="{{ user.sportsman.school.name }}" class="school-logo-header">
                     {% elif user.methodist and user.methodist.school %}
                         <i class="bi bi-trophy-fill text-primary me-1"></i> {{ user.methodist.school.name }}
                     {% elif user.trainer and user.trainer.school %}
