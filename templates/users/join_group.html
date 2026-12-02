@@ -32,40 +32,30 @@
                 <div class="row g-2 mb-3">
                     <div class="col-6">
                         <label class="form-label small fw-bold">Фамилия:</label>
-                        <input type="text" name="last_name" class="form-control" required>
+                        <input type="text" name="last_name" class="form-control" value="{{ last_name|default:'' }}" required>
                     </div>
                     <div class="col-6">
                         <label class="form-label small fw-bold">Имя:</label>
-                        <input type="text" name="first_name" class="form-control" required>
+                        <input type="text" name="first_name" class="form-control" value="{{ first_name|default:'' }}" required>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-bold">Дата рождения:</label>
+                        <input type="date" name="birth_date" class="form-control" value="{{ birth_date|default:'' }}" required>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-bold">Email (для восстановления доступа):</label>
+                        <input type="email" name="email" class="form-control" value="{{ email|default:'' }}" required placeholder="user@mail.ru">
                     </div>
                 </div>
 
                 <h6 class="fw-bold text-secondary mb-3 mt-4">Данные для входа в систему:</h6>
                 <div class="mb-3">
                     <label class="form-label small fw-bold">Логин:</label>
-                    <input type="text" name="username" class="form-control" required placeholder="ivan_petrov">
+                    <input type="text" name="username" class="form-control" value="{{ username|default:'' }}" required placeholder="ivan_petrov">
                 </div>
-
-                <!-- Временно скрытые поля (раскомментировать при необходимости):
-                <div class="mb-3">
-                    <label class="form-label small fw-bold">Email (для восстановления доступа):</label>
-                    <input type="email" name="email" class="form-control" required placeholder="user@mail.ru">
-                </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label small fw-bold">Дата рождения:</label>
-                        <input type="date" name="birth_date" class="form-control" required>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-bold">Телефон для связи:</label>
-                        <input type="tel" name="phone" class="form-control" placeholder="+7...">
-                    </div>
-                </div>
-                <div class="mb-4">
-                    <label class="form-label small fw-bold">ФИО представителя / родителя:</label>
-                    <input type="text" name="parent_name" class="form-control" placeholder="Иванов Иван Иванович">
-                </div>
-                -->
 
                 <div class="row g-2 mb-4">
                     <div class="col-6">

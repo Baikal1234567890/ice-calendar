@@ -1791,47 +1791,61 @@ def join_by_invitation(request, token):
         return render(request, 'users/invite_invalid.html')
 
     if request.method == 'POST':
-        username = request.POST.get('username')
-        first_name = request.POST.get('first_name')
-        last_name = request.POST.get('last_name')
-        email = request.POST.get('email')
-        phone = request.POST.get('phone')
-        parent_name = request.POST.get('parent_name')
-        birth_date = request.POST.get('birth_date') or "2010-01-01"
-        password = request.POST.get('password')
-        password_confirm = request.POST.get('password_confirm')
+        username = (request.POST.get('username') or '').strip()
+        first_name = (request.POST.get('first_name') or '').strip()
+        last_name = (request.POST.get('last_name') or '').strip()
+        email = (request.POST.get('email') or '').strip()
+        birth_date_raw = (request.POST.get('birth_date') or '').strip()
+        password = request.POST.get('password') or ''
+        password_confirm = request.POST.get('password_confirm') or ''
+
+        ctx = {
+            'invitation': invitation,
+            'username': username,
+            'first_name': first_name,
+            'last_name': last_name,
+            'email': email,
+            'birth_date': birth_date_raw,
+        }
 
         if password != password_confirm:
             messages.error(request, 'Пароли не совпадают.')
-            return render(request, 'users/join_group.html', {'invitation': invitation})
+            return render(request, 'users/join_group.html', ctx)
 
         if User.objects.filter(username=username).exists():
             messages.error(request, 'Пользователь с таким логином уже существует.')
-            return render(request, 'users/join_group.html', {'invitation': invitation})
+            return render(request, 'users/join_group.html', ctx)
 
-        user = User.objects.create_user(
-            username=username,
-            email=email,
-            password=password,
-            first_name=first_name,
-            last_name=last_name
-        )
+        try:
+            parsed_birth_date = datetime.strptime(birth_date_raw, '%Y-%m-%d').date()
+        except ValueError:
+            messages.error(request, 'Укажите корректную дату рождения.')
+            return render(request, 'users/join_group.html', ctx)
 
-        Sportsman.objects.create(
-            user=user,
-            school=invitation.school,
-            training_group=invitation.group,
-            phone=phone,
-            parent_name=parent_name,
-            birth_date=birth_date,
-            is_active=True
-        )
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name
+            )
 
-        notify_school_methodists(
-            school=invitation.school,
-            title="Новый ученик",
-            message=f'В группу "{invitation.group.title}" по ссылке записался {user.get_full_name() or user.username} (тел: {phone or "не указан"}).'
-        )
+            Sportsman.objects.create(
+                user=user,
+                school=invitation.school,
+                training_group=invitation.group,
+                phone=None,
+                parent_name=None,
+                birth_date=parsed_birth_date,
+                is_active=True
+            )
+
+            notify_school_methodists(
+                school=invitation.school,
+                title="Новый ученик",
+                message=f'В группу "{invitation.group.title}" по ссылке записался {user.get_full_name() or user.username}.'
+            )
 
         login(request, user)
         messages.success(request, f'Добро пожаловать в группу "{invitation.group.title}"!')
