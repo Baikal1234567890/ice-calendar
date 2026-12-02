@@ -35,13 +35,11 @@
         background-color: #282d3e;
     }
 
-    /* Непрочитанные — яркий акцент (синий неон) */
     .notification-unread {
         border-left-color: #3B82F6;
         background: linear-gradient(135deg, rgba(59, 130, 246, 0.08), #222634);
     }
 
-    /* Прочитанные — приглушенные */
     .notification-read {
         border-left-color: #4B5563;
         opacity: 0.75;
@@ -100,7 +98,7 @@
     <div class="row">
         <div class="col-12">
             <!-- Шапка раздела -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-4">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
                 <h1 class="mb-0 fw-bold fs-3 text-white">
                     <i class="bi bi-bell me-2 text-primary"></i>Уведомления
                     {% if unread_count > 0 %}
@@ -108,15 +106,23 @@
                     {% endif %}
                 </h1>
 
-                {% if notifications and unread_count > 0 %}
-                <form method="post" action="{% url 'users:mark_all_read' %}" class="d-inline">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3">
-                        <i class="bi bi-check-all me-1"></i>Прочитать все
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="enableDevicePushBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                        <i class="bi bi-phone me-1"></i><span id="devicePushBtnText">Уведомления на устройство</span>
                     </button>
-                </form>
-                {% endif %}
+
+                    {% if notifications and unread_count > 0 %}
+                    <form method="post" action="{% url 'users:mark_all_read' %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3">
+                            <i class="bi bi-check-all me-1"></i>Прочитать все
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
             </div>
+
+            <div id="devicePushStatus" class="small text-muted mb-3"></div>
 
             {% if notifications %}
             <div class="card border-0 shadow-sm">
@@ -166,7 +172,6 @@
             </div>
 
             {% else %}
-            <!-- Пустое состояние -->
             <div class="card border-0 shadow-sm text-center">
                 <div class="card-body py-5">
                     <div class="empty-state">
@@ -191,4 +196,117 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+    const btn = document.getElementById('enableDevicePushBtn');
+    const btnText = document.getElementById('devicePushBtnText');
+    const statusEl = document.getElementById('devicePushStatus');
+    const pollUrl = "{% url 'users:notifications_poll' %}";
+    const storageKey = "shown_device_notification_ids_{{ user.id }}";
+
+    let swRegistration = null;
+
+    function getShownIds() {
+        try {
+            const raw = localStorage.getItem(storageKey);
+            return new Set(raw ? JSON.parse(raw) : []);
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    function saveShownIds(idSet) {
+        try {
+            const arr = Array.from(idSet).slice(-100);
+            localStorage.setItem(storageKey, JSON.stringify(arr));
+        } catch (e) {}
+    }
+
+    function updateUiState() {
+        if (!('Notification' in window)) {
+            if (btnText) btnText.textContent = 'Уведомления не поддерживаются';
+            if (btn) btn.disabled = true;
+            if (statusEl) statusEl.textContent = 'На iPhone откройте сайт через ярлык на экране «Домой» (iOS 16.4+).';
+            return;
+        }
+        if (Notification.permission === 'granted') {
+            if (btnText) btnText.textContent = 'Уведомления на устройстве включены';
+            if (statusEl) statusEl.textContent = 'Новые непрочитанные уведомления будут выводиться на устройство.';
+        } else if (Notification.permission === 'denied') {
+            if (btnText) btnText.textContent = 'Доступ запрещён в настройках';
+            if (statusEl) statusEl.textContent = 'Разрешите уведомления для сайта в настройках браузера или устройства.';
+        } else {
+            if (btnText) btnText.textContent = 'Включить уведомления на устройстве';
+            if (statusEl) statusEl.textContent = 'Нажмите кнопку, чтобы разрешить показ уведомлений на этом устройстве.';
+        }
+    }
+
+    async function showDeviceNotification(item) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const options = {
+            body: item.message,
+            icon: '/static/images/app_icon_dark.png',
+            badge: '/static/images/app_icon_dark.png',
+            tag: 'notif-' + item.id,
+            data: { url: "{% url 'users:notifications' %}" }
+        };
+        if (swRegistration && swRegistration.showNotification) {
+            await swRegistration.showNotification('Спортивная школа', options);
+        } else {
+            new Notification('Спортивная школа', options);
+        }
+    }
+
+    async function pollNotifications(initialSeedOnly) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+            const resp = await fetch(pollUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const list = data.notifications || [];
+            const shown = getShownIds();
+
+            if (initialSeedOnly) {
+                for (const item of list) {
+                    shown.add(item.id);
+                }
+                saveShownIds(shown);
+                return;
+            }
+
+            for (const item of list) {
+                if (!shown.has(item.id)) {
+                    shown.add(item.id);
+                    await showDeviceNotification(item);
+                }
+            }
+            saveShownIds(shown);
+        } catch (e) {}
+    }
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/static/sw.js').then((reg) => {
+            swRegistration = reg;
+        }).catch(() => {});
+    }
+
+    if (btn) {
+        btn.addEventListener('click', async () => {
+            if (!('Notification' in window)) return;
+            const perm = await Notification.requestPermission();
+            updateUiState();
+            if (perm === 'granted') {
+                await pollNotifications(false);
+            }
+        });
+    }
+
+    updateUiState();
+    pollNotifications(true);
+    setInterval(() => pollNotifications(false), 30000);
+})();
+</script>
 {% endblock %}

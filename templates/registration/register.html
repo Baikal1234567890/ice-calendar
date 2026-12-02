@@ -4,13 +4,13 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-6">
+    <div class="col-md-7 col-lg-6">
         <div class="card shadow">
             <div class="card-header bg-success text-white">
                 <h4 class="mb-0"><i class="bi bi-person-plus"></i> Регистрация</h4>
             </div>
             <div class="card-body">
-                <form method="post">
+                <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
 
                     {% if form.errors %}
@@ -24,15 +24,66 @@
                         <input type="text" name="username" class="form-control" id="id_username"
                                value="{{ form.username.value|default:'' }}" required>
                         {% if form.username.errors %}
-                        <div class="text-danger">{{ form.username.errors }}</div>
+                        <div class="text-danger small">{{ form.username.errors }}</div>
                         {% endif %}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="id_last_name" class="form-label">Фамилия</label>
+                            <input type="text" name="last_name" class="form-control" id="id_last_name"
+                                   value="{{ last_name|default:'' }}">
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="id_first_name" class="form-label">Имя</label>
+                            <input type="text" name="first_name" class="form-control" id="id_first_name"
+                                   value="{{ first_name|default:'' }}">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_email" class="form-label">Электронная почта (Email)</label>
+                        <input type="email" name="email" class="form-control" id="id_email"
+                               value="{{ email|default:'' }}" placeholder="name@example.com">
+                        <div class="form-text">Нужна для восстановления пароля и уведомлений.</div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="id_birth_date" class="form-label">Дата рождения</label>
+                            <input type="date" name="birth_date" class="form-control" id="id_birth_date"
+                                   value="{{ birth_date|default:'' }}">
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="id_phone" class="form-label">Телефон для связи</label>
+                            <input type="tel" name="phone" class="form-control" id="id_phone"
+                                   value="{{ phone|default:'' }}" placeholder="+7 (999) 000-00-00">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="id_parent_name" class="form-label">ФИО родителя</label>
+                            <input type="text" name="parent_name" class="form-control" id="id_parent_name"
+                                   value="{{ parent_name|default:'' }}">
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="id_razryad" class="form-label">Разряд</label>
+                            <input type="text" name="razryad" class="form-control" id="id_razryad"
+                                   value="{{ razryad|default:'' }}" placeholder="Например: 1 юн., 2 взр.">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_avatar" class="form-label">Аватар</label>
+                        <input type="file" name="avatar" class="form-control" id="id_avatar" accept="image/*">
                     </div>
 
                     <div class="mb-3">
                         <label for="id_password1" class="form-label">Пароль</label>
                         <input type="password" name="password1" class="form-control" id="id_password1" required>
                         {% if form.password1.errors %}
-                        <div class="text-danger">{{ form.password1.errors }}</div>
+                        <div class="text-danger small">{{ form.password1.errors }}</div>
                         {% endif %}
                         <div class="form-text">
                             Пароль должен содержать как минимум 8 символов.
@@ -43,7 +94,7 @@
                         <label for="id_password2" class="form-label">Подтверждение пароля</label>
                         <input type="password" name="password2" class="form-control" id="id_password2" required>
                         {% if form.password2.errors %}
-                        <div class="text-danger">{{ form.password2.errors }}</div>
+                        <div class="text-danger small">{{ form.password2.errors }}</div>
                         {% endif %}
                     </div>
 

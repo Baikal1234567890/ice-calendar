@@ -202,21 +202,88 @@ def _ensure_all_groups_permanent_invitations(school, groups, user):
 
 
 def register(request):
+    ctx = {}
     if request.method == 'POST':
         form = UserCreationForm(request.POST)
+        first_name = (request.POST.get('first_name') or '').strip()
+        last_name = (request.POST.get('last_name') or '').strip()
+        email = (request.POST.get('email') or '').strip()
+        birth_date_raw = (request.POST.get('birth_date') or '').strip()
+        phone = (request.POST.get('phone') or '').strip()
+        parent_name = (request.POST.get('parent_name') or '').strip()
+        razryad = (request.POST.get('razryad') or '').strip()
+        avatar_file = request.FILES.get('avatar')
+
+        ctx = {
+            'first_name': first_name,
+            'last_name': last_name,
+            'email': email,
+            'birth_date': birth_date_raw,
+            'phone': phone,
+            'parent_name': parent_name,
+            'razryad': razryad,
+        }
+
         if form.is_valid():
-            user = form.save()
+            with transaction.atomic():
+                user = form.save(commit=False)
+                user.first_name = first_name
+                user.last_name = last_name
+                user.email = email
+                user.save()
+
+                parsed_birth_date = date(2010, 1, 1)
+                if birth_date_raw:
+                    try:
+                        parsed_birth_date = datetime.strptime(birth_date_raw, '%Y-%m-%d').date()
+                    except ValueError:
+                        parsed_birth_date = date(2010, 1, 1)
+
+                default_school = School.objects.filter(is_active=True).order_by('id').first()
+                Sportsman.objects.create(
+                    user=user,
+                    school=default_school,
+                    birth_date=parsed_birth_date,
+                    phone=phone or None,
+                    parent_name=parent_name or None,
+                    razryad=razryad or None,
+                    avatar=avatar_file,
+                    is_active=True,
+                )
+
             username = form.cleaned_data.get('username')
             password = form.cleaned_data.get('password1')
-            user = authenticate(username=username, password=password)
-            login(request, user)
+            auth_user = authenticate(username=username, password=password)
+            if auth_user:
+                login(request, auth_user)
             messages.success(request, f'Аккаунт {username} создан! Добро пожаловать!')
             return redirect('users:profile')
     else:
         form = UserCreationForm()
+
     for field in form.fields.values():
         field.widget.attrs['class'] = 'form-control'
-    return render(request, 'registration/register.html', {'form': form})
+
+    ctx['form'] = form
+    return render(request, 'registration/register.html', ctx)
+
+
+@login_required
+def notifications_poll(request):
+    unread_qs = Notification.objects.filter(user=request.user, is_read=False).order_by('-created_at')
+    unread_count = unread_qs.count()
+    items = [
+        {
+            'id': n.id,
+            'message': n.message,
+            'created_at': timezone.localtime(n.created_at).strftime('%d.%m.%Y в %H:%M'),
+        }
+        for n in unread_qs[:10]
+    ]
+    return JsonResponse({
+        'unread_count': unread_count,
+        'notifications': items,
+    })
 
 
 @login_required
