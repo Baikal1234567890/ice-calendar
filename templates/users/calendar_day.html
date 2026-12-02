@@ -232,6 +232,14 @@
                                 </button>
                             </div>
                             {% endif %}
+                        {% elif user.trainer and not t.is_regular_group and t.id %}
+                            {% if t.trainer == user.trainer or user.is_superuser %}
+                            <div class="mt-3 pt-2 border-top border-secondary d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-light w-100 w-sm-auto" data-bs-toggle="modal" data-bs-target="#scheduleOverrideModal{{ t.id }}">
+                                    <i class="bi bi-sliders me-1"></i>Управление занятием
+                                </button>
+                            </div>
+                            {% endif %}
                         {% endif %}
 
                         {% if user.sportsman and t.response_status == 'waiting' and t.response_id and not t.is_cancelled %}
@@ -336,7 +344,7 @@
             </div>
         </div>
 
-        <!-- Модалка управления уроком -->
+        <!-- Модалка управления регулярным уроком -->
         <div class="modal fade" id="overrideModal{{ t.weekly_schedule_id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
                 <div class="modal-content">
@@ -401,6 +409,65 @@
                             {% else %}
                                 <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">Сохранить</button>
                             {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% elif not t.is_regular_group and t.id %}
+        <!-- Модалка управления разовым / индивидуальным занятием -->
+        <div class="modal fade" id="scheduleOverrideModal{{ t.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold fs-6 text-white">
+                            <i class="bi bi-calendar-event me-2 text-success"></i>Управление тренировкой
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+                    <form method="post" action="{% url 'users:create_schedule_override' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="schedule_id" value="{{ t.id }}">
+                        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+                        <div class="modal-body p-3 p-md-4">
+                            <p class="small text-muted mb-3">
+                                {% if t.sportsman %}
+                                    Спортсмен: <strong class="text-white">{{ t.sportsman.user.get_full_name|default:t.sportsman.user.username }}</strong> |
+                                {% elif t.group %}
+                                    Группа: <strong class="text-white">{{ t.group.title }}</strong> |
+                                {% endif %}
+                                Время: <strong class="text-white">{{ t.start_time|time:"H:i" }} — {{ t.finish_time|time:"H:i" }}</strong>
+                            </p>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold small text-muted">Выберите действие:</label>
+                                <select name="action" class="form-select form-select-sm bg-dark text-white border-secondary action-select" onchange="toggleReplacementSelect(this)">
+                                    {% if t.is_cancelled %}
+                                    <option value="reset" class="text-success fw-bold">↺ Вернуть тренировку в расписание</option>
+                                    {% endif %}
+                                    <option value="replacement">Назначить замену тренера</option>
+                                    <option value="cancelled" {% if t.is_cancelled %}selected{% endif %}>Отменить тренировку</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3 replacement-trainer-box {% if t.is_cancelled %}d-none{% endif %}">
+                                <label class="form-label fw-bold small text-muted">Выберите тренера на замену:</label>
+                                {% if all_trainers %}
+                                <select name="replacement_trainer" class="form-select form-select-sm bg-dark text-white border-secondary">
+                                    {% for tr in all_trainers %}
+                                        <option value="{{ tr.id }}">{{ tr.user.get_full_name|default:tr.user.username }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <div class="alert alert-warning small py-2 mb-0">В системе нет других тренеров.</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="modal-footer p-2 p-md-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                            <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">Сохранить</button>
                         </div>
                     </form>
                 </div>

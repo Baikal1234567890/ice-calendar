@@ -172,9 +172,11 @@
                         {% if upcoming_trainings %}
                             <div class="list-group list-group-flush bg-transparent">
                                 {% for training in upcoming_trainings %}
-                                    <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center bg-transparent border-secondary">
+                                    <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center gap-2 bg-transparent border-secondary">
                                         <div>
-                                            <h6 class="fw-bold mb-1 text-white">{{ training.training_type.name }}</h6>
+                                            <h6 class="fw-bold mb-1 {% if training.status == 'cancelled' %}text-decoration-line-through text-muted{% else %}text-white{% endif %}">
+                                                {{ training.training_type.name }}
+                                            </h6>
                                             <small class="text-muted">
                                                 <i class="bi bi-clock me-1"></i>{{ training.start_time|date:"d.m.Y H:i" }} — {{ training.finish_time|date:"H:i" }}
                                             </small>
@@ -186,9 +188,22 @@
                                                 {% endif %}
                                             </div>
                                         </div>
-                                        <span class="badge rounded-pill px-3 py-2 {% if training.type == 'group' %}bg-primary bg-opacity-15 text-primary{% else %}bg-success bg-opacity-15 text-success{% endif %}">
-                                            {{ training.get_type_display }}
-                                        </span>
+                                        <div class="d-flex flex-column align-items-end gap-1">
+                                            {% if training.type == 'group' %}
+                                                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background: rgba(59, 130, 246, 0.16); color: #93C5FD; border: 1px solid rgba(59, 130, 246, 0.35);">
+                                                    <i class="bi bi-people me-1"></i>Группа
+                                                </span>
+                                            {% else %}
+                                                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35);">
+                                                    <i class="bi bi-person-check me-1"></i>Индивидуально
+                                                </span>
+                                            {% endif %}
+                                            {% if training.status == 'cancelled' %}
+                                                <span class="badge rounded-pill px-2 py-1" style="background: rgba(239, 68, 68, 0.16); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.35);">
+                                                    Отменена
+                                                </span>
+                                            {% endif %}
+                                        </div>
                                     </div>
                                 {% endfor %}
                             </div>
@@ -272,9 +287,15 @@
                                                 Тренер: <strong class="text-white">{{ training.trainer.user.get_full_name|default:training.trainer.user.username|default:"Не назначен" }}</strong>
                                             </div>
                                         </div>
-                                        <span class="badge bg-primary bg-opacity-15 text-primary rounded-pill px-3 py-2">
-                                            {% if training.is_regular_group %}Групповая{% else %}Индивидуальная{% endif %}
-                                        </span>
+                                        {% if training.is_regular_group %}
+                                            <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background: rgba(59, 130, 246, 0.16); color: #93C5FD; border: 1px solid rgba(59, 130, 246, 0.35);">
+                                                Групповая
+                                            </span>
+                                        {% else %}
+                                            <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35);">
+                                                Индивидуальная
+                                            </span>
+                                        {% endif %}
                                     </div>
                                 {% endfor %}
                             </div>

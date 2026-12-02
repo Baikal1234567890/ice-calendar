@@ -37,7 +37,7 @@ def web_manifest(request):
             school = request.user.sportsman.school
 
     if not school:
-        school = School.objects.filter(is_active=True).order_by('id').first()[span_4](start_span)[span_4](end_span)
+        school = School.objects.filter(is_active=True).order_by('id').first()
 
     app_name = school.name if school else "Спортивная школа"
     short_name = (school.short_name or school.name) if school else "СпортШкола"
@@ -65,7 +65,6 @@ def web_manifest(request):
         ]
     }
     return JsonResponse(data, content_type="application/manifest+json")
-
 
 
 def is_trainer(user):
@@ -108,6 +107,62 @@ def _get_rule_trainers(rule):
             if tr.id not in [t.id for t in trainers_list]:
                 trainers_list.append(tr)
     return trainers_list
+
+
+def _times_overlap(start_a, end_a, start_b, end_b):
+    return start_a < end_b and end_a > start_b
+
+
+def _dates_overlap(start_a, end_a, start_b, end_b):
+    eff_end_a = end_a or date.max
+    eff_end_b = end_b or date.max
+    return start_a <= eff_end_b and eff_end_a >= start_b
+
+
+def _find_trainer_schedule_conflict(trainer, weekday, start_time, finish_time, valid_from, valid_until):
+    weekly_rules = GroupWeeklySchedule.objects.filter(
+        Q(trainer=trainer) | Q(trainers=trainer),
+        weekday=weekday,
+        is_active=True
+    ).distinct().select_related('group', 'training_type')
+
+    for rule in weekly_rules:
+        if not _dates_overlap(valid_from, valid_until, rule.valid_from, rule.valid_until):
+            continue
+        if _times_overlap(start_time, finish_time, rule.start_time, rule.finish_time):
+            t_name = _format_trainer_name(trainer)
+            slot_time = f"{rule.start_time.strftime('%H:%M')}—{rule.finish_time.strftime('%H:%M')}"
+            return (
+                f"Тренер {t_name} уже занят в это время ({slot_time}): "
+                f"группа «{rule.group.title}», {rule.training_type.name}."
+            )
+
+    one_off_schedules = Schedule.objects.filter(
+        trainer=trainer,
+        status='scheduled'
+    ).select_related('training_type', 'group', 'sportsman__user')
+
+    for sched in one_off_schedules:
+        local_start = timezone.localtime(sched.start_time)
+        local_finish = timezone.localtime(sched.finish_time)
+        sched_date = local_start.date()
+        if sched_date.weekday() != weekday:
+            continue
+        if valid_from <= sched_date <= (valid_until or date.max):
+            if _times_overlap(start_time, finish_time, local_start.time(), local_finish.time()):
+                t_name = _format_trainer_name(trainer)
+                slot_time = f"{local_start.strftime('%H:%M')}—{local_finish.strftime('%H:%M')}"
+                target_label = (
+                    f"группа «{sched.group.title}»"
+                    if sched.type == 'group' and sched.group
+                    else (sched.sportsman.user.get_full_name() or sched.sportsman.user.username if sched.sportsman and sched.sportsman.user else "индивидуальное занятие")
+                )
+                return (
+                    f"Тренер {t_name} уже занят {sched_date.strftime('%d.%m.%Y')} в {slot_time}: "
+                    f"{sched.training_type.name} ({target_label})."
+                )
+
+    return None
 
 
 def _week_bounds(target_date):
@@ -232,11 +287,13 @@ def profile(request):
     try:
         trainer = request.user.trainer
         user_type = 'trainer'
-        upcoming_trainings = Schedule.objects.filter(
-            trainer=trainer,
-            start_time__gte=timezone.now(),
-            status='scheduled'
-        ).select_related('training_type', 'arena', 'sportsman', 'group').order_by('start_time')[:5]
+        upcoming_trainings = list(
+            Schedule.objects.filter(
+                trainer=trainer,
+                start_time__gte=timezone.now(),
+                status__in=['scheduled', 'cancelled']
+            ).select_related('training_type', 'arena', 'sportsman__user', 'group').order_by('start_time')[:5]
+        )
     except Trainer.DoesNotExist:
         pass
 
@@ -502,6 +559,7 @@ def calendar_view(request):
         s.response_status = user_responses.get(s.id, 'accepted')
         s.arena_name = _get_arena_name(s)
         s.is_custom_arena = _is_custom_arena(s)
+        s.is_cancelled = (s.status == 'cancelled')
 
     group_schedules_by_date = get_weekly_schedules_for_user(
         user, start_of_week, end_of_week + timedelta(days=1), selected_group=selected_group
@@ -602,22 +660,24 @@ def calendar_day_view(request, day):
         group_schedules = Schedule.objects.filter(
             group=selected_group,
             start_time__range=(day_start, day_end),
-            status='scheduled'
-        ).select_related('training_type', 'arena', 'group', 'sportsman', 'trainer__user')
+            status__in=['scheduled', 'cancelled']
+        ).select_related('training_type', 'arena', 'group', 'sportsman__user', 'trainer__user')
         for s in group_schedules:
             s.arena_name = _get_arena_name(s)
             s.is_custom_arena = _is_custom_arena(s)
+            s.is_cancelled = (s.status == 'cancelled')
             trainings.append(s)
 
     elif hasattr(request.user, 'trainer'):
         trainer_schedules = Schedule.objects.filter(
             trainer=request.user.trainer,
             start_time__range=(day_start, day_end),
-            status='scheduled'
-        ).select_related('training_type', 'arena', 'group', 'sportsman', 'trainer__user')
+            status__in=['scheduled', 'cancelled']
+        ).select_related('training_type', 'arena', 'group', 'sportsman__user', 'trainer__user')
         for s in trainer_schedules:
             s.arena_name = _get_arena_name(s)
             s.is_custom_arena = _is_custom_arena(s)
+            s.is_cancelled = (s.status == 'cancelled')
             trainings.append(s)
 
     elif hasattr(request.user, 'sportsman'):
@@ -625,7 +685,7 @@ def calendar_day_view(request, day):
         sportsman_responses = TrainingResponse.objects.filter(
             sportsman=sportsman,
             schedule__start_time__range=(day_start, day_end),
-            schedule__status='scheduled'
+            schedule__status__in=['scheduled', 'cancelled']
         ).select_related('schedule', 'schedule__training_type', 'schedule__arena', 'schedule__trainer__user', 'schedule__group')
 
         for r in sportsman_responses:
@@ -634,6 +694,7 @@ def calendar_day_view(request, day):
             item.response_id = r.id
             item.arena_name = _get_arena_name(item)
             item.is_custom_arena = _is_custom_arena(item)
+            item.is_cancelled = (item.status == 'cancelled')
             trainings.append(item)
 
     trainings.sort(key=lambda x: x.start_time if hasattr(x, 'start_time') else x['start_time'])
@@ -980,9 +1041,101 @@ def create_schedule_override(request):
         return redirect('users:calendar')
 
     weekly_id = request.POST.get('weekly_schedule_id')
+    schedule_id = request.POST.get('schedule_id')
     date_str = request.POST.get('date')
     action = request.POST.get('action')
     replacement_trainer_id = request.POST.get('replacement_trainer')
+
+    if schedule_id and not weekly_id:
+        sched = get_object_or_404(
+            Schedule.objects.select_related('sportsman__user', 'group__school', 'training_type', 'trainer__user'),
+            id=schedule_id
+        )
+        local_start = timezone.localtime(sched.start_time)
+        fallback_date = date_str or local_start.strftime('%Y-%m-%d')
+
+        if not (sched.trainer == request.user.trainer or request.user.is_superuser):
+            messages.error(request, 'У вас нет доступа к управлению этим занятием.')
+            return redirect('users:calendar_day', day=fallback_date)
+
+        formatted_date = local_start.strftime('%d.%m.%Y')
+        start_t = local_start.strftime('%H:%M')
+        lesson_name = sched.training_type.name if sched.training_type else 'Тренировка'
+        target_label = (
+            f"группы «{sched.group.title}»"
+            if sched.type == 'group' and sched.group
+            else f"спортсмена {sched.sportsman.user.get_full_name() or sched.sportsman.user.username}"
+            if sched.sportsman and sched.sportsman.user
+            else "индивидуального занятия"
+        )
+
+        if action == 'reset':
+            sched.status = 'scheduled'
+            sched.save(update_fields=['status'])
+            messages.success(request, f'Занятие на {formatted_date} возвращено в штатный график.')
+            if sched.sportsman and sched.sportsman.user:
+                Notification.objects.create(
+                    user=sched.sportsman.user,
+                    message=f'Занятие "{lesson_name}" на {formatted_date} в {start_t} снова запланировано.'
+                )
+            return redirect('users:calendar_day', day=fallback_date)
+
+        if action == 'cancelled':
+            sched.status = 'cancelled'
+            sched.save(update_fields=['status'])
+            messages.success(request, f'Тренировка на {formatted_date} отменена.')
+            if sched.sportsman and sched.sportsman.user:
+                Notification.objects.create(
+                    user=sched.sportsman.user,
+                    message=f'Внимание! Занятие "{lesson_name}" на {formatted_date} в {start_t} отменено.'
+                )
+            school_obj = sched.group.school if (sched.group and sched.group.school) else (sched.sportsman.school if sched.sportsman else None)
+            if school_obj:
+                notify_school_methodists(
+                    school=school_obj,
+                    title="Отмена тренировки",
+                    message=f'Тренер {request.user.get_full_name() or request.user.username} отменил занятие "{lesson_name}" ({target_label}) на {formatted_date} в {start_t}.'
+                )
+            return redirect('users:calendar_day', day=fallback_date)
+
+        if action == 'replacement':
+            if not replacement_trainer_id:
+                messages.error(request, 'Необходимо выбрать тренера для замены.')
+                return redirect('users:calendar_day', day=fallback_date)
+            replacement_trainer = get_object_or_404(Trainer.objects.select_related('user'), id=replacement_trainer_id)
+            old_trainer_name = _format_trainer_name(sched.trainer)
+            new_trainer_name = _format_trainer_name(replacement_trainer)
+
+            sched.trainer = replacement_trainer
+            sched.status = 'scheduled'
+            sched.save(update_fields=['trainer', 'status'])
+
+            notifs = []
+            if sched.sportsman and sched.sportsman.user:
+                notifs.append(Notification(
+                    user=sched.sportsman.user,
+                    message=f'Замена тренера! Занятие "{lesson_name}" {formatted_date} в {start_t} проведет {new_trainer_name}.'
+                ))
+            if replacement_trainer.user:
+                notifs.append(Notification(
+                    user=replacement_trainer.user,
+                    message=f'Вам назначена замена! {formatted_date} в {start_t} занятие "{lesson_name}" ({target_label}) вместо тренера {old_trainer_name}.'
+                ))
+            if notifs:
+                Notification.objects.bulk_create(notifs)
+
+            messages.success(request, f'Назначена замена: {replacement_trainer}.')
+            school_obj = sched.group.school if (sched.group and sched.group.school) else (sched.sportsman.school if sched.sportsman else None)
+            if school_obj:
+                notify_school_methodists(
+                    school=school_obj,
+                    title="Замена тренера",
+                    message=f'Тренер {old_trainer_name} назначил замену ({new_trainer_name}) на занятие "{lesson_name}" ({target_label}) {formatted_date} в {start_t}.'
+                )
+            return redirect('users:calendar_day', day=fallback_date)
+
+        messages.error(request, 'Неизвестное действие.')
+        return redirect('users:calendar_day', day=fallback_date)
 
     weekly_schedule = get_object_or_404(GroupWeeklySchedule, id=weekly_id)
 
@@ -1391,6 +1544,8 @@ def methodist_add_schedule_slot(request):
         group = get_object_or_404(TrainingGroup, id=group_id, school=school)
 
         weekday = int(request.POST.get('weekday', 0))
+        if weekday < 0 or weekday > 6:
+            raise ValueError('Некорректный день недели')
 
         def parse_time_str(val):
             parts = [int(p) for p in val.strip().split(':')]
@@ -1400,6 +1555,9 @@ def methodist_add_schedule_slot(request):
 
         start_time = parse_time_str(request.POST.get('start_time', '15:00'))
         finish_time = parse_time_str(request.POST.get('finish_time', '16:30'))
+
+        if finish_time <= start_time:
+            raise ValueError('Время окончания должно быть позже времени начала')
 
         trainer_ids = request.POST.getlist('trainer_ids')
         if not trainer_ids:
@@ -1413,7 +1571,7 @@ def methodist_add_schedule_slot(request):
         selected_trainers = []
         seen_ids = set()
         for tid in trainer_ids:
-            tr = get_object_or_404(Trainer, id=tid, school=school)
+            tr = get_object_or_404(Trainer.objects.select_related('user'), id=tid, school=school)
             if tr.id not in seen_ids:
                 seen_ids.add(tr.id)
                 selected_trainers.append(tr)
@@ -1426,7 +1584,6 @@ def methodist_add_schedule_slot(request):
         arena_id = request.POST.get('arena_id')
         arena_obj = None
         if custom_arena:
-            # Разовая арена не сохраняется в справочник Arena
             arena_obj = None
         elif arena_id:
             arena_obj = get_object_or_404(Arena, Q(id=arena_id) & (Q(school=school) | Q(school__isnull=True)))
@@ -1441,6 +1598,18 @@ def methodist_add_schedule_slot(request):
             parsed_date = timezone.localdate()
 
         valid_from, valid_until = _week_bounds(parsed_date)
+
+        for tr in selected_trainers:
+            conflict_msg = _find_trainer_schedule_conflict(
+                trainer=tr,
+                weekday=weekday,
+                start_time=start_time,
+                finish_time=finish_time,
+                valid_from=valid_from,
+                valid_until=valid_until,
+            )
+            if conflict_msg:
+                raise ValueError(conflict_msg)
 
         slot = GroupWeeklySchedule.objects.create(
             group=group,
