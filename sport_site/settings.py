@@ -7,7 +7,20 @@ SECRET_KEY = 'django-insecure-1qp6543u621k*!i831p2s9f7(^^9pf*=&n6eu5a*=v#3u*52vs
 
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+"icecalendar.ru",
+"www.icecalendar.ru",
+"127.0.0.1",
+"localhost",
+"*",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+"http://icecalendar.ru",
+"https://icecalendar.ru",
+"http://www.icecalendar.ru",
+"https://www.icecalendar.ru",
+]
 
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [

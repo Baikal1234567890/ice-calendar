@@ -327,7 +327,7 @@ class TrainingAttendance(models.Model):
 
     weekly_schedule = models.ForeignKey(
         'GroupWeeklySchedule',
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name='attendances',
@@ -335,7 +335,7 @@ class TrainingAttendance(models.Model):
     )
     schedule = models.ForeignKey(
         'Schedule',
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name='attendances',
