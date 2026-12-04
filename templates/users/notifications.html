@@ -205,9 +205,23 @@
     const btnText = document.getElementById('devicePushBtnText');
     const statusEl = document.getElementById('devicePushStatus');
     const pollUrl = "{% url 'users:notifications_poll' %}";
+    const subscribeUrl = "{% url 'users:push_subscribe' %}";
+    const vapidPublicKey = "{{ VAPID_PUBLIC_KEY|default:'' }}";
     const storageKey = "shown_device_notification_ids_{{ user.id }}";
 
     let swRegistration = null;
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+    }
+
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+        return match ? decodeURIComponent(match[2]) : null;
+    }
 
     function getShownIds() {
         try {
@@ -225,6 +239,41 @@
         } catch (e) {}
     }
 
+    async function registerAndSubscribePush() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            throw new Error('PushManager не поддерживается в этом браузере или контексте (нужен HTTPS / PWA).');
+        }
+        if (!vapidPublicKey) {
+            throw new Error('VAPID_PUBLIC_KEY не задан в шаблоне.');
+        }
+
+        const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        swRegistration = await navigator.serviceWorker.ready;
+
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+            });
+        }
+
+        const resp = await fetch(subscribeUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken') || ''
+            },
+            body: JSON.stringify(sub.toJSON())
+        });
+
+        if (!resp.ok) {
+            const errBody = await resp.text();
+            throw new Error('Сервер вернул ' + resp.status + ': ' + errBody.slice(0, 120));
+        }
+        return sub;
+    }
+
     function updateUiState() {
         if (!('Notification' in window)) {
             if (btnText) btnText.textContent = 'Уведомления не поддерживаются';
@@ -233,14 +282,14 @@
             return;
         }
         if (Notification.permission === 'granted') {
-            if (btnText) btnText.textContent = 'Уведомления на устройстве включены';
-            if (statusEl) statusEl.textContent = 'Новые непрочитанные уведомления будут выводиться на устройство.';
+            if (btnText) btnText.textContent = 'Фоновые push включены';
+            if (statusEl) statusEl.textContent = 'Устройство зарегистрировано для получения фоновых push-уведомлений NAVKA.';
         } else if (Notification.permission === 'denied') {
             if (btnText) btnText.textContent = 'Доступ запрещён в настройках';
             if (statusEl) statusEl.textContent = 'Разрешите уведомления для сайта в настройках браузера или устройства.';
         } else {
             if (btnText) btnText.textContent = 'Включить уведомления на устройстве';
-            if (statusEl) statusEl.textContent = 'Нажмите кнопку, чтобы разрешить показ уведомлений на этом устройстве.';
+            if (statusEl) statusEl.textContent = 'Нажмите кнопку, чтобы включить фоновые push-уведомления на этом устройстве.';
         }
     }
 
@@ -254,9 +303,9 @@
             data: { url: "{% url 'users:notifications' %}" }
         };
         if (swRegistration && swRegistration.showNotification) {
-            await swRegistration.showNotification('Спортивная школа', options);
+            await swRegistration.showNotification('NAVKA', options);
         } else {
-            new Notification('Спортивная школа', options);
+            new Notification('NAVKA', options);
         }
     }
 
@@ -287,25 +336,42 @@
         } catch (e) {}
     }
 
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/static/sw.js').then((reg) => {
-            swRegistration = reg;
-        }).catch(() => {});
-    }
-
     if (btn) {
         btn.addEventListener('click', async () => {
             if (!('Notification' in window)) return;
-            const perm = await Notification.requestPermission();
-            updateUiState();
-            if (perm === 'granted') {
-                await pollNotifications(false);
+            btn.disabled = true;
+            try {
+                if (Notification.permission === 'default') {
+                    const perm = await Notification.requestPermission();
+                    if (perm !== 'granted') {
+                        updateUiState();
+                        btn.disabled = false;
+                        return;
+                    }
+                }
+                if (Notification.permission === 'granted') {
+                    await registerAndSubscribePush();
+                    updateUiState();
+                    await pollNotifications(false);
+                } else {
+                    updateUiState();
+                }
+            } catch (err) {
+                if (statusEl) statusEl.textContent = 'Ошибка подключения push: ' + err.message;
+                alert('Ошибка подключения push: ' + err.message);
+            } finally {
+                btn.disabled = false;
             }
         });
     }
 
     updateUiState();
-    pollNotifications(true);
+    if ('Notification' in window && Notification.permission === 'granted') {
+        registerAndSubscribePush().catch((err) => {
+            if (statusEl) statusEl.textContent = 'Ошибка синхронизации push: ' + err.message;
+        });
+        pollNotifications(true);
+    }
     setInterval(() => pollNotifications(false), 30000);
 })();
 </script>

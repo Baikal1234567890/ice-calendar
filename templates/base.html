@@ -3,49 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{% if user.is_authenticated and user.methodist and user.methodist.school %}{{ user.methodist.school.name }}{% elif user.is_authenticated and user.trainer and user.trainer.school %}{{ user.trainer.school.name }}{% elif user.is_authenticated and user.sportsman and user.sportsman.school %}{{ user.sportsman.school.name }}{% else %}Спортивная школа{% endif %}{% endblock %}</title>
+    <title>{% block title %}NAVKA{% endblock %}</title>
 
-    <!-- Название и иконка спортшколы пользователя при вынесении на рабочий стол -->
-    {% if user.is_authenticated and user.methodist and user.methodist.school %}
-        <meta name="application-name" content="{{ user.methodist.school.name }}">
-        <meta name="apple-mobile-web-app-title" content="{{ user.methodist.school.name }}">
-        {% if user.methodist.school.logo %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-        {% else %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-        {% endif %}
-    {% elif user.is_authenticated and user.trainer and user.trainer.school %}
-        <meta name="application-name" content="{{ user.trainer.school.name }}">
-        <meta name="apple-mobile-web-app-title" content="{{ user.trainer.school.name }}">
-        {% if user.trainer.school.logo %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-        {% else %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-        {% endif %}
-    {% elif user.is_authenticated and user.sportsman and user.sportsman.school %}
-        <meta name="application-name" content="{{ user.sportsman.school.name }}">
-        <meta name="apple-mobile-web-app-title" content="{{ user.sportsman.school.name }}">
-        {% if user.sportsman.school.logo %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-        {% else %}
-            <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-            <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-        {% endif %}
-    {% else %}
-        <meta name="application-name" content="Спортивная школа">
-        <meta name="apple-mobile-web-app-title" content="Спортивная школа">
-        <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
-        <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
-    {% endif %}
-
+    <meta name="application-name" content="NAVKA">
+    <meta name="apple-mobile-web-app-title" content="NAVKA">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#0F1115">
+    <link rel="icon" type="image/png" href="/static/images/app_icon_dark.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/app_icon_dark.png">
     <link rel="manifest" href="{% url 'users:web_manifest' %}">
 
     <!-- Bootstrap 5 CSS -->
@@ -220,24 +186,14 @@
     <nav class="navbar navbar-expand-xl navbar-dark sticky-top">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center" href="{% url 'home' %}">
-                {% if user.is_authenticated %}
-                    {% if user.methodist and user.methodist.school.logo %}
-                        <img src="{{ user.methodist.school.logo.url }}" alt="{{ user.methodist.school.name }}" class="school-logo-header">
-                    {% elif user.trainer and user.trainer.school.logo %}
-                        <img src="/static/images/app_icon_dark.png" alt="{{ user.trainer.school.name }}" class="school-logo-header">
-                    {% elif user.sportsman and user.sportsman.school.logo %}
-                        <img src="/static/images/app_icon_dark.png" alt="{{ user.sportsman.school.name }}" class="school-logo-header">
-                    {% elif user.methodist and user.methodist.school %}
-                        <i class="bi bi-trophy-fill text-primary me-1"></i> {{ user.methodist.school.name }}
-                    {% elif user.trainer and user.trainer.school %}
-                        <i class="bi bi-trophy-fill text-primary me-1"></i> {{ user.trainer.school.name }}
-                    {% elif user.sportsman and user.sportsman.school %}
-                        <i class="bi bi-trophy-fill text-primary me-1"></i> {{ user.sportsman.school.name }}
-                    {% else %}
-                        <i class="bi bi-trophy-fill text-primary me-1"></i> Спортивная школа
-                    {% endif %}
+                {% if user.is_authenticated and user.methodist and user.methodist.school.logo %}
+                    <img src="{{ user.methodist.school.logo.url }}" alt="Логотип" class="school-logo-header">
+                {% elif user.is_authenticated and user.trainer and user.trainer.school.logo %}
+                    <img src="{{ user.trainer.school.logo.url }}" alt="Логотип" class="school-logo-header">
+                {% elif user.is_authenticated and user.sportsman and user.sportsman.school.logo %}
+                    <img src="{{ user.sportsman.school.logo.url }}" alt="Логотип" class="school-logo-header">
                 {% else %}
-                    <i class="bi bi-trophy-fill text-primary me-1"></i> Спортивная школа
+                    <img src="/media/school_logos/IMG_0513.PNG" alt="Логотип" class="school-logo-header">
                 {% endif %}
             </a>
 
@@ -437,5 +393,7 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     {% block extra_scripts %}{% endblock %}
+{% if user.is_authenticated %}
+{% endif %}
 </body>
 </html>

@@ -461,6 +461,8 @@ class ScheduleOverride(models.Model):
 
         if notifications:
             Notification.objects.bulk_create(notifications)
+            from .push import send_push_for_notifications
+            send_push_for_notifications(notifications)
 
     def delete(self, *args, **kwargs):
         group = self.weekly_schedule.group
@@ -491,6 +493,8 @@ class ScheduleOverride(models.Model):
             ))
 
         Notification.objects.bulk_create(notifications)
+        from .push import send_push_for_notifications
+        send_push_for_notifications(notifications)
         super().delete(*args, **kwargs)
 
 
@@ -531,3 +535,74 @@ class TrainerInvitation(models.Model):
 
     def __str__(self):
         return f"Инвайт тренера в {self.school.name}"
+
+class PushSubscription(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='push_subscriptions',
+        verbose_name='Пользователь'
+    )
+    endpoint = models.URLField(max_length=500, unique=True, verbose_name='Endpoint')
+    p256dh = models.CharField(max_length=255, verbose_name='Ключ p256dh')
+    auth = models.CharField(max_length=255, verbose_name='Ключ auth')
+    user_agent = models.CharField(max_length=255, blank=True, verbose_name='Устройство / браузер')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='Обновлено')
+
+    class Meta:
+        verbose_name = 'push-подписка'
+        verbose_name_plural = 'push-подписки'
+
+    def __str__(self):
+        return f"Push {self.user.username} ({self.endpoint[:40]}...)"
+
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+
+@receiver(post_save, sender=Notification)
+def _notification_post_save_push(sender, instance, created, **kwargs):
+    if created:
+        try:
+            from .push import send_push_for_notification
+            send_push_for_notification(instance)
+        except Exception:
+            pass
+
+from django.db.models.signals import pre_save
+
+
+@receiver(pre_save, sender=TrainingResponse)
+def _training_response_pre_save(sender, instance, **kwargs):
+    if instance.pk:
+        old = TrainingResponse.objects.filter(pk=instance.pk).only('status').first()
+        instance._old_status = old.status if old else None
+    else:
+        instance._old_status = None
+
+
+@receiver(post_save, sender=TrainingResponse)
+def _training_response_post_save(sender, instance, created, **kwargs):
+    old_status = getattr(instance, '_old_status', None)
+    if instance.status == old_status:
+        return
+    if instance.status not in ('accepted', 'declined'):
+        return
+
+    schedule = instance.schedule
+    trainer = getattr(schedule, 'trainer', None)
+    trainer_user = getattr(trainer, 'user', None)
+    if not trainer_user:
+        return
+
+    sp_user = getattr(instance.sportsman, 'user', None)
+    sp_name = (sp_user.get_full_name() or sp_user.username) if sp_user else 'Спортсмен'
+    start_str = schedule.start_time.strftime('%d.%m.%Y в %H:%M')
+    lesson_name = schedule.training_type.name
+
+    if instance.status == 'accepted':
+        msg = f'Спортсмен {sp_name} принял(а) индивидуальную тренировку «{lesson_name}» на {start_str}.'
+    else:
+        msg = f'Спортсмен {sp_name} отклонил(а) индивидуальную тренировку «{lesson_name}» на {start_str}.'
+
+    Notification.objects.create(user=trainer_user, message=msg)

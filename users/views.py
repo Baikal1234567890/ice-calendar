@@ -39,13 +39,13 @@ def web_manifest(request):
     if not school:
         school = School.objects.filter(is_active=True).order_by('id').first()
 
-    app_name = school.name if school else "Спортивная школа"
-    short_name = (school.short_name or school.name) if school else "СпортШкола"
+    app_name = "NAVKA"
+    short_name = "NAVKA"
     icon_url = school.logo.url if (school and school.logo) else "/static/images/app_icon_dark.png"
 
     data = {
-        "name": app_name,
-        "short_name": short_name,
+        "name": "NAVKA",
+        "short_name": "NAVKA",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
@@ -2315,3 +2315,83 @@ def methodist_export_attendance_excel(request):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     wb.save(response)
     return response
+
+
+import json
+from .models import PushSubscription
+
+
+@login_required
+@require_POST
+def push_subscribe(request):
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+        endpoint = data.get('endpoint')
+        keys = data.get('keys') or {}
+        p256dh = keys.get('p256dh')
+        auth = keys.get('auth')
+        if not endpoint or not p256dh or not auth:
+            return JsonResponse({'status': 'error', 'message': 'Invalid subscription'}, status=400)
+
+        PushSubscription.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                'user': request.user,
+                'p256dh': p256dh,
+                'auth': auth,
+                'user_agent': (request.META.get('HTTP_USER_AGENT') or '')[:255],
+            }
+        )
+        return JsonResponse({'status': 'ok'})
+    except Exception as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+
+
+def service_worker(request):
+    from django.http import HttpResponse
+    js = """self.addEventListener('install', function (event) {
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', function (event) {
+    event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('push', function (event) {
+    let data = { title: 'NAVKA', body: 'Новое уведомление', url: '/users/notifications/' };
+    if (event.data) {
+        try {
+            data = Object.assign(data, event.data.json());
+        } catch (e) {
+            data.body = event.data.text();
+        }
+    }
+    event.waitUntil(
+        self.registration.showNotification(data.title || 'NAVKA', {
+            body: data.body || 'Новое уведомление',
+            icon: '/static/images/app_icon_dark.png',
+            badge: '/static/images/app_icon_dark.png',
+            data: { url: data.url || '/users/notifications/' }
+        })
+    );
+});
+
+self.addEventListener('notificationclick', function (event) {
+    event.notification.close();
+    const targetUrl = (event.notification.data && event.notification.data.url) || '/users/notifications/';
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+            for (let i = 0; i < clientList.length; i++) {
+                if ('focus' in clientList[i]) {
+                    clientList[i].navigate(targetUrl);
+                    return clientList[i].focus();
+                }
+            }
+            if (self.clients.openWindow) {
+                return self.clients.openWindow(targetUrl);
+            }
+        })
+    );
+});"""
+    return HttpResponse(js, content_type='application/javascript; charset=utf-8')
+

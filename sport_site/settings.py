@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from django.core.mail.backends.console import EmailBackend
 
@@ -69,6 +70,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'sport_site.context_processors.vapid_public_key',
                 'users.context_processors.unread_notifications',
             ],
         },
@@ -140,3 +142,21 @@ EMAIL_USE_SSL = True
 EMAIL_HOST_USER = 'sportschooleks@yandex.ru'
 EMAIL_HOST_PASSWORD = 'kjgxdadnvcjgbzps'
 DEFAULT_FROM_EMAIL = 'Спортивная школа <sportschooleks@yandex.ru>'
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'users.email_backend.UnisenderGoEmailBackend')
+UNISENDER_GO_API_KEY = os.environ.get('UNISENDER_GO_API_KEY', '')
+UNISENDER_GO_API_URL = os.environ.get(
+    'UNISENDER_GO_API_URL',
+    'https://go2.unisender.ru/ru/transactional/api/v1/email/send.json'
+)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Спортивная школа <noreply@icecalendar.ru>')
+
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_ADMIN_EMAIL = os.environ.get("VAPID_ADMIN_EMAIL", "mailto:admin@icecalendar.ru")
+
+_vapid_priv_file = os.environ.get("VAPID_PRIVATE_KEY_FILE", "")
+if _vapid_priv_file and os.path.exists(_vapid_priv_file):
+    with open(_vapid_priv_file, "r", encoding="utf-8") as _f:
+        VAPID_PRIVATE_KEY = _f.read()
+else:
+    VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")

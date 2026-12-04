@@ -11,6 +11,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('sw.js', user_views.service_worker, name='service_worker'),
     path('', include((__import__('users.urls', fromlist=['urlpatterns']).urlpatterns, 'users_root'), namespace='users_root')),
 
     # Маршруты сброса пароля без пространства имен (чтобы Django находил их автоматически):

@@ -26,6 +26,7 @@ urlpatterns = [
 
     path('notifications/', views.notifications_list, name='notifications'),
     path('notifications/poll/', views.notifications_poll, name='notifications_poll'),
+    path('push/subscribe/', views.push_subscribe, name='push_subscribe'),
     path('notifications/<int:notif_id>/read/', views.mark_notification_read, name='mark_notification_read'),
     path('notifications/read-all/', views.mark_all_read, name='mark_all_read'),
 
